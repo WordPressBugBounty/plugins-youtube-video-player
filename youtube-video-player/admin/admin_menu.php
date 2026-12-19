@@ -1,421 +1,367 @@
-<?php 
+<?php
+/**
+ * Admin menu, classic editor button and admin assets.
+ *
+ * @package youtube-video-player
+ */
 
-    /*############  YouTube Embed Admin Menu Class ################*/
-	
-require_once($this->plugin_path.'admin/content_default.php');
-require_once($this->plugin_path.'admin/widget_default.php');
-require_once($this->plugin_path.'admin/featured_plugins.php');
-require_once($this->plugin_path.'admin/hire_expert.php');
-require_once($this->plugin_path.'admin/gutenberg/gutenberg.php');
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
 
-class youtube_admin_menu{
-	
-	private $menu_name;	
-	
+require_once plugin_dir_path( __FILE__ ) . 'content_default.php';
+require_once plugin_dir_path( __FILE__ ) . 'widget_default.php';
+require_once plugin_dir_path( __FILE__ ) . 'featured_plugins.php';
+require_once plugin_dir_path( __FILE__ ) . 'hire_expert.php';
+
+/**
+ * Creates the admin pages and the "Add Youtube Video" button of the classic editor.
+ */
+class Wpdevart_Youtube_Admin_Menu {
+
+	const MENU_SLUG = 'YouTube-Embed';
+
+	const PRO_FEATURE_MESSAGE = 'If you want to use this feature upgrade to Pro Version';
+
+	/**
+	 * Plugin URL with a trailing slash.
+	 *
+	 * @var string
+	 */
 	private $plugin_url;
-	
-	private $plugin_path;
-	
-	public  $widget_default_params;
-	
-	public  $content_default_params;
-	
-	public  $featured_plugins;
-	
-	public  $hire_expert;
 
-    /*############ The construct Function ##################*/
-	
-	function __construct($param){
-		$this->menu_name='YouTube Embed';	
-		
-		$this->content_default_params  	=	new youtube_embed_content_default( array( 'plugin_url'=> $this->plugin_url, 'plugin_path' => $this->plugin_path));
-		$this->widget_default_params 	=	new youtube_embed_widget_default( array( 'plugin_url' => $this->plugin_url, 'plugin_path' => $this->plugin_path));
-		$this->featured_plugins			=	new youtube_embed_featured_plugins( array( 'plugin_url' => $this->plugin_url, 'plugin_path' => $this->plugin_path));
-		$this->hire_expert				=	new youtube_embed_hire_expert( array( 'plugin_url' => $this->plugin_url, 'plugin_path' => $this->plugin_path));
-		
-		// Set the YouTube plugin URL
-		if(isset($param['plugin_url']))
-			$this->plugin_url=$param['plugin_url'];
-		else
-			$this->plugin_url=trailingslashit(dirname(plugins_url('',__FILE__)));
-		if(isset($param['plugin_path']))
-			$this->plugin_path=$param['plugin_path'];
-		else
-			$this->plugin_path=trailingslashit(dirname(plugin_dir_path(__FILE__)));
-		// Add a button
-		add_filter('media_buttons_context', array($this,"editor_buttonn"));
-		
-		// Add a button window
-		add_action('wp_ajax_youtube_embed_window_manager',array($this,'window_for_inserting_contentt'));
-		
-		/*Gutenberg editor integration*/
-		$this->integrete_gutenberg();
+	/**
+	 * "Post/Page Defaults" page.
+	 *
+	 * @var Wpdevart_Youtube_Content_Default
+	 */
+	private $content_default;
+
+	/**
+	 * "Widget Defaults" page.
+	 *
+	 * @var Wpdevart_Youtube_Widget_Default
+	 */
+	private $widget_default;
+
+	/**
+	 * "Featured Plugins" page.
+	 *
+	 * @var Wpdevart_Youtube_Featured_Plugins
+	 */
+	private $featured_plugins;
+
+	/**
+	 * "Hire an Expert" page.
+	 *
+	 * @var Wpdevart_Youtube_Hire_Expert
+	 */
+	private $hire_expert;
+
+	/**
+	 * Hook suffixes of the plugin admin pages.
+	 *
+	 * @var array
+	 */
+	private $page_hooks = array();
+
+	/**
+	 * Constructor.
+	 *
+	 * @param string $plugin_url  Plugin URL with a trailing slash.
+	 * @param string $plugin_path Plugin path with a trailing slash.
+	 */
+	public function __construct( $plugin_url, $plugin_path ) {
+		$this->plugin_url       = $plugin_url;
+		$this->content_default  = new Wpdevart_Youtube_Content_Default();
+		$this->widget_default   = new Wpdevart_Youtube_Widget_Default();
+		$this->featured_plugins = new Wpdevart_Youtube_Featured_Plugins( $plugin_url );
+		$this->hire_expert      = new Wpdevart_Youtube_Hire_Expert( $plugin_url );
+
+		add_action( 'admin_menu', array( $this, 'create_menu' ) );
+		add_action( 'admin_enqueue_scripts', array( $this, 'enqueue_admin_assets' ) );
+		add_action( 'customize_controls_enqueue_scripts', array( $this, 'enqueue_widget_form_assets' ) );
+		add_action( 'media_buttons', array( $this, 'editor_button' ), 20 );
+		add_action( 'wp_ajax_youtube_embed_window_manager', array( $this, 'insert_window' ) );
 	}
 
-	/*############ Function for integrating the Gutenberg ##################*/
-	
-	private function integrete_gutenberg(){
-		$wpdevart_youtube = new wpda_youtube_gutenberg($this->plugin_url);
+	/**
+	 * Creates the admin menu.
+	 */
+	public function create_menu() {
+		$this->page_hooks['content']  = add_menu_page( 'YouTube Embed', 'YouTube Embed', 'manage_options', self::MENU_SLUG, array( $this->content_default, 'controller_page' ), $this->plugin_url . 'admin/images/icon-youtube.png' );
+		add_submenu_page( self::MENU_SLUG, 'Post/Page Defaults', 'Post/Page Defaults', 'manage_options', self::MENU_SLUG, array( $this->content_default, 'controller_page' ) );
+		$this->page_hooks['widget']   = add_submenu_page( self::MENU_SLUG, 'Widget Defaults', 'Widget Defaults', 'manage_options', 'youtube-plus-widget-default', array( $this->widget_default, 'controller_page' ) );
+		$this->page_hooks['featured'] = add_submenu_page( self::MENU_SLUG, 'Featured Plugins', 'Featured Plugins', 'manage_options', 'youtube-plus-featured-plugins', array( $this->featured_plugins, 'controller_page' ) );
+		$this->page_hooks['hire']     = add_submenu_page( self::MENU_SLUG, 'Hire an Expert', '<span style="color:#00ff66">Hire an Expert</span>', 'manage_options', 'youtube-plus-hire-expert', array( $this->hire_expert, 'controller_page' ) );
+		// A menu slug that is a URL and has no callback is shown as a link to that URL.
+		add_submenu_page( self::MENU_SLUG, 'Support or Any Ideas?', '<span style="color:#00ff66">Support or Any Ideas?</span>', 'manage_options', Wpdevart_Youtube_Plugin::SUPPORT_URL );
 	}
-	/*############ Function for adding a new insert button ##################*/
-	
-	function editor_buttonn($context)
-	{
-		 $img = plugins_url( '/images/icon-youtube_post.png' , __FILE__ );
 
-		  $title = 'Add Youtube';
-		
-		  $context .= '<a class="button thickbox" title=" Insert YouTube videos in posts/pages"    href="'.admin_url("admin-ajax.php").'?action=youtube_embed_window_manager&width=640&height=750"><span class="wp-media-buttons-icon" style="background: url('.$img.'); background-repeat: no-repeat; background-position: left bottom;"></span>Add Youtube Video</a>';  
-		  return $context;
-	}
-	
-    /*############ Function for inserting the content ##################*/
+	/**
+	 * Enqueues the admin styles and scripts on the screens that need them.
+	 *
+	 * @param string $hook_suffix Current admin screen.
+	 */
+	public function enqueue_admin_assets( $hook_suffix ) {
+		$version = WPDEVART_YOUTUBE_VERSION;
 
-	public function window_for_inserting_contentt(){
-		
-	  
-        $initial_values= array( 
-			"youtube_embed_width"  				=> "640",
-			"youtube_embed_height"  				=> "360",
-			"youtube_embed_align"  				=> "left",
-			"youtube_embed_caption"  			=> "",
-			"youtube_embed_autoplay"  			=> "0",			
-			"youtube_embed_loop_video"  			=> "0",
-			"youtube_embed_enable_fullscreen"  	=> "1",
-			"youtube_embed_show_realted"  			=> "0",	
-			"youtube_embed_show_popup"  			=> "0",			
-			"youtube_embed_show_youtube_icon"  	=> "1",
-			"youtube_embed_show_annotations"  	=> "0",
-			"youtube_embed_show_progress_bar_color" => "red",
-			"youtube_embed_autohide_parameters"  	=> "1",
-			"youtube_embed_set_initial_volume" => "",
-				"youtube_embed_initial_volume" 		=> "70",
-			"youtube_embed_disable_keyboard"  	=>"0"
-		);
-	foreach($initial_values as $key => $value){
-		if(!(get_option($key,12365498798465132148947984651)==12365498798465132148947984651))
-			$$key=get_option($key);
-		else
-			$$key=$value;
-	}
-	?>		
-       <style>
-			.slider_parametrs{
-				padding-left:5px;
-				width:180px;
-				float:left;
-				margin-top:2px;
-			}
-			#TB_ajaxContent{
-				 width:initial !important;
-				 height:initial !important;
-			 }
-			 #TB_window{
-				overflow:auto !important;
-			 }
-			 #youtube_embed_initial_volume_span{
-				 padding-left:12px;
-			}
-        </style>
-		<a href="https://wpdevart.com/wordpress-youtube-embed-plugin/" target="_blank" style="color: #7052fb;; font-weight: bold; font-size: 18px; text-decoration: none;">Upgrade to Pro Version</a>
-        <table class="wp-list-table widefat fixed posts youtube_settings_table" style="width: 100%; min-width:320px !important;table-layout: fixed;">            
-            <tbody>
-            	<tr>
-                    <td width="40%">     
-                    	Video Id:
-                    </td>
-                    <td>     
-                    	<input type="text" style="width:95%;" name="youtube_embed_video" id="youtube_embed_video" placeholder="9bZkp7q19f0">
-                    </td>
-                </tr>
-                <tr>
-                    <td >     
-                 	   Playlist Id:<span class="pro_subtitle_span">Pro feature!</span>
-                    </td>
-                    <td>     
-                    	<input type="text" style="width:95%;" name="youtube_embed_playlist" id="youtube_embed_playlist" onMouseDown="alert('If you want to use this feature upgrade to Pro Version'); return false;" placeholder="RDQvRhanJ4wlw#t=124">
-                    </td>
-                </tr>
-                <tr>
-                    <td>     
-                    	Width:<span class="pro_subtitle_span">Pro feature!</span>
-                    </td>
-                    <td>     
-                    	<input type="text" name="youtube_embed_width" id="youtube_embed_width" value="<?php echo $youtube_embed_width; ?>" onMouseDown="alert('If you want to use this feature upgrade to Pro Version'); return false;"><span class="befor_input_small_desc">(px)</span>
-                    </td>
-                </tr> 
-                <tr>
-                     <td>     
-                    	Height:<span class="pro_subtitle_span">Pro feature!</span>
-                    </td>
-                    <td>     
-                    	<input type="text" name="youtube_embed_height" id="youtube_embed_height" value="<?php echo $youtube_embed_height; ?>" onMouseDown="alert('If you want to use this feature upgrade to Pro Version'); return false;"><span class="befor_input_small_desc">(px)</span>
-                    </td>
-                </tr> 
-				<tr>
-                    <td>     
-                    	Position:
-                    </td>
-                    <td>     
-                    	<select id="youtube_embed_align">
-                            <option  value="left"  <?php selected($youtube_embed_align,'left') ?>>Left</option>
-                            <option value="center" <?php selected($youtube_embed_align,'center') ?>>Center</option>
-							<option value="right" <?php selected($youtube_embed_align,'right') ?>>Right</option>
-                        </select>
-                    </td>
-                </tr>
-				<tr>
-                    <td>     
-                    	Caption:
-                    </td>
-                    <td>     
-                    	<input type="text" name="youtube_embed_caption" id="youtube_embed_caption" value="<?php echo $youtube_embed_caption; ?>">
-                    </td>
-                </tr>
-                <tr>
-                    <td>     
-                    	Autoplay:<span class="pro_subtitle_span">Pro feature!</span>
-                    </td>
-                    <td class="radio_input">     
-                    	<label onMouseDown="alert('If you want to use this feature upgrade to Pro Version'); return false;"><input type="radio" name="youtube_embed_autoplay_radio"  <?php checked($youtube_embed_autoplay,'1') ?> value="1" onMouseDown="alert('If you want to use this feature upgrade to Pro Version'); return false;">Yes</label>
-                        <label onMouseDown="alert('If you want to use this feature upgrade to Pro Version'); return false;"><input type="radio" name="youtube_embed_autoplay_radio" <?php checked($youtube_embed_autoplay,'0') ?> value="0" onMouseDown="alert('If you want to use this feature upgrade to Pro Version'); return false;">No</label>
-                        <input type="hidden" name="youtube_embed_autoplay" id="youtube_embed_autoplay" value="<?php echo $youtube_embed_autoplay; ?>" >
-                    </td>
-                </tr> 
-                <tr>
-                     <td>     
-                     	Player Theme:<span class="pro_subtitle_span">Pro feature!</span>                   
-                    </td>
-                    <td>     
-                    	<select id="youtube_embed_theme" onMouseDown="alert('If you want to use this feature upgrade to Pro Version'); return false;">
-                            <option  value="light">Light</option>
-                            <option value="dark" selected="selected">Dark</option>
-                        </select>
-                    </td>
-                </tr> 
-                <tr>
-                    <td>     
-                    	Loop video:<span class="pro_subtitle_span">Pro feature!</span>
-                    </td>
-                    <td class="radio_input">     
-                    	<label onMouseDown="alert('If you want to use this feature upgrade to Pro Version'); return false;"><input type="radio" name="youtube_embed_loop_video_radio" <?php checked($youtube_embed_loop_video,'1') ?> value="1" onMouseDown="alert('If you want to use this feature upgrade to Pro Version'); return false;">Yes</label>
-                        <label onMouseDown="alert('If you want to use this feature upgrade to Pro Version'); return false;"><input type="radio" name="youtube_embed_loop_video_radio" <?php checked($youtube_embed_loop_video,'0') ?>  value="0" onMouseDown="alert('If you want to use this feature upgrade to Pro Version'); return false;">No</label>
-                        <input type="hidden" name="youtube_embed_loop_video" id="youtube_embed_loop_video"  value="<?php echo $youtube_embed_loop_video; ?>">
-                    </td>
- 				</tr> 
-                <tr>
-                    <td>     
-                    	Show Full screen button:<span class="pro_subtitle_span">Pro feature!</span>
-                    </td>
-                    <td class="radio_input">     
-                    	<label onMouseDown="alert('If you want to use this feature upgrade to Pro Version'); return false;"><input type="radio" name="youtube_embed_enable_fullscreen_radio" <?php checked($youtube_embed_enable_fullscreen,'1') ?> value="1" onMouseDown="alert('If you want to use this feature upgrade to Pro Version'); return false;">Show</label>
-                        <label onMouseDown="alert('If you want to use this feature upgrade to Pro Version'); return false;"><input type="radio" name="youtube_embed_enable_fullscreen_radio" <?php checked($youtube_embed_enable_fullscreen,'0') ?> value="0" onMouseDown="alert('If you want to use this feature upgrade to Pro Version'); return false;">Hide</label>
-                         <input type="hidden" name="youtube_embed_enable_fullscreen" id="youtube_embed_enable_fullscreen" value="<?php echo $youtube_embed_enable_fullscreen; ?>">
-                    </td>
- 				</tr>
-                <tr>                     
-                	<td>     
-                    	Show related videos:<span class="pro_subtitle_span">Pro feature!</span>
-                    </td>
-                    <td class="radio_input">     
-                    	<label onMouseDown="alert('If you want to use this feature upgrade to Pro Version'); return false;"><input type="radio" class="youtube_embed_show_realted_radios" name="youtube_embed_show_realted_radios" checked="checked" value="1" onMouseDown="alert('If you want to use this feature upgrade to Pro Version'); return false;">Show</label>
-                        <label onMouseDown="alert('If you want to use this feature upgrade to Pro Version'); return false;"><input type="radio" class="youtube_embed_show_realted_radios" name="youtube_embed_show_realted_radios"  value="0" onMouseDown="alert('If you want to use this feature upgrade to Pro Version'); return false;">Hide</label>
-                         <input type="hidden" name="youtube_embed_show_realted" id="youtube_embed_show_realted" value="<?php echo $youtube_embed_show_realted; ?>">
-                    </td>
-                    
-                </tr>  
-                <tr>                     
-                	<td>     
-                    	Show video in a popup:<span class="pro_subtitle_span">Pro feature!</span>
-                    </td>
-                    <td class="radio_input">     
-                    	<label onMouseDown="alert('If you want to use this feature upgrade to Pro Version'); return false;"><input type="radio" class="youtube_embed_show_in_popup_radios" name="youtube_embed_show_popup_radio" value="1" onMouseDown="alert('If you want to use this feature upgrade to Pro Version'); return false;">Yes</label>
-                        <label onMouseDown="alert('If you want to use this feature upgrade to Pro Version'); return false;"><input type="radio" class="youtube_embed_show_in_popup_radios" name="youtube_embed_show_popup_radio" checked="checked" value="0" onMouseDown="alert('If you want to use this feature upgrade to Pro Version'); return false;">No</label>
-                       
-                    </td>
-                    
-                </tr> 
-                 <tr class='popup_settings'>
-                    <td>     
-                    	Thumbnail width:<span class="pro_subtitle_span">Pro feature!</span>
-                    </td>
-                    <td>     
-                    	<input type="text" name="youtube_embed_thumb_popup_width" id="youtube_embed_thumb_popup_width" value="600" onMouseDown="alert('If you want to use this feature upgrade to Pro Version'); return false;"><span class="befor_input_small_desc">(px)</span>
-                    </td>
-                </tr> 
-               
-                <tr>                   
-                    <td>     
-                        Show YouTube icon:<span class="pro_subtitle_span">Pro feature!</span>
-                    </td>
-                    <td class="radio_input">     
-                    	<label onMouseDown="alert('If you want to use this feature upgrade to Pro Version'); return false;"><input type="radio" name="youtube_embed_show_youtube_icon_radio" <?php checked($youtube_embed_show_youtube_icon,'1'); ?> value="1" onMouseDown="alert('If you want to use this feature upgrade to Pro Version'); return false;">Yes</label>
-                        <label onMouseDown="alert('If you want to use this feature upgrade to Pro Version'); return false;"><input type="radio" name="youtube_embed_show_youtube_icon_radio" <?php checked($youtube_embed_show_youtube_icon,'0'); ?> value="0" onMouseDown="alert('If you want to use this feature upgrade to Pro Version'); return false;">No</label>
-                        <input type="hidden" name="youtube_embed_show_youtube_icon" id="youtube_embed_show_youtube_icon" value="<?php echo $youtube_embed_show_youtube_icon; ?>">
-                    </td>
-                </tr>
-                <tr>
-                    <td>     
-                    	Show annotations:<span class="pro_subtitle_span">Pro feature!</span>
-                    </td> 				                  
-                    <td class="radio_input">     
-                    	<label onMouseDown="alert('If you want to use this feature upgrade to Pro Version'); return false;"><input type="radio" name="youtube_embed_show_annotations_radio" <?php checked($youtube_embed_show_annotations,'1'); ?> value="1" onMouseDown="alert('If you want to use this feature upgrade to Pro Version'); return false;">Yes</label>
-                        <label onMouseDown="alert('If you want to use this feature upgrade to Pro Version'); return false;"><input type="radio" name="youtube_embed_show_annotations_radio" <?php checked($youtube_embed_show_annotations,'0'); ?> value="0" onMouseDown="alert('If you want to use this feature upgrade to Pro Version'); return false;">No</label>
-                        <input type="hidden" name="youtube_embed_show_annotations" id="youtube_embed_show_annotations" value="<?php echo $youtube_embed_show_annotations; ?>" >
-                    </td>
-                    </tr>
-                 <tr>
-                    <td>     
-                    	Progress bar color:<span class="pro_subtitle_span">Pro feature!</span>
-                    </td>
-                    <td class="radio_input">     
-                    	<label onMouseDown="alert('If you want to use this feature upgrade to Pro Version'); return false;"><input type="radio" name="youtube_embed_show_progress_bar_color_radio" <?php checked($youtube_embed_show_progress_bar_color,'red'); ?> value="red" onMouseDown="alert('If you want to use this feature upgrade to Pro Version'); return false;">Red</label>
-                        <label onMouseDown="alert('If you want to use this feature upgrade to Pro Version'); return false;"><input type="radio" name="youtube_embed_show_progress_bar_color_radio" <?php checked($youtube_embed_show_progress_bar_color,'white'); ?> value="white" onMouseDown="alert('If you want to use this feature upgrade to Pro Version'); return false;">White</label>
-                        <input type="hidden" name="youtube_embed_show_progress_bar_color" id="youtube_embed_show_progress_bar_color" value="<?php echo $youtube_embed_show_progress_bar_color; ?>">
-                    </td>
-                </tr>
-                 <tr>
-                    <td>     
-                    	Auto hide Parameters:<span class="pro_subtitle_span">Pro feature!</span>
-                    </td>
- 				                   
-                    <td class="radio_input">     
-                    	<label onMouseDown="alert('If you want to use this feature upgrade to Pro Version'); return false;"><input type="radio" name="youtube_embed_autohide_parameters_radio" <?php checked($youtube_embed_autohide_parameters,'1'); ?> value="1" onMouseDown="alert('If you want to use this feature upgrade to Pro Version'); return false;">Yes</label>
-                        <label onMouseDown="alert('If you want to use this feature upgrade to Pro Version'); return false;"><input type="radio" name="youtube_embed_autohide_parameters_radio" <?php checked($youtube_embed_autohide_parameters,'0'); ?> value="0" onMouseDown="alert('If you want to use this feature upgrade to Pro Version'); return false;">No</label>
-                        <input type="hidden" name="youtube_embed_autohide_parameters" id="youtube_embed_autohide_parameters" value="<?php echo $youtube_embed_autohide_parameters; ?>" >
-                    </td>
-                    </tr> 
-                <tr>
-                    <td>     
-                    	Initial Volume:<span class="pro_subtitle_span">Pro feature!</span>
-                    </td>
-                    <td>     
-                    	<label onMouseDown="alert('If you want to use this feature upgrade to Pro Version'); return false;"><input type="checkbox" name="youtube_embed_set_initial_volume_checkbox" id="youtube_embed_set_initial_volume_checkbox" <?php checked($youtube_embed_set_initial_volume,'1'); ?> value="1" onMouseDown="alert('If you want to use this feature upgrade to Pro Version'); return false;">Set initial value</label>
-                        <div class="div_included_slider youtube_embed_set_initial_volume" <?php if($youtube_embed_set_initial_volume!=1 || $youtube_embed_set_initial_volume!="1") echo "style='display:none;'" ?>>
-                            <input type="hidden" name="youtube_embed_initial_volume" id="youtube_embed_initial_volume" class="slider_input" value="<?php echo $youtube_embed_initial_volume; ?>">
-                            <div class="slider_parametrs" id="youtube_embed_initial_volume_div"></div>
-                            <span id="youtube_embed_initial_volume_span" class="slider_span"></span>
-                        </div>
-                        <input type="hidden" name="youtube_embed_set_initial_volume" id="youtube_embed_set_initial_volume" value="<?php echo $youtube_embed_set_initial_volume; ?>">
-                    </td>
-                </tr>
-                <tr>
-                    <td>     
-                   		Disable player keyboard: <span class="pro_subtitle_span">Pro feature!</span>
-                    </td>
-                   <td class="radio_input">     
-                    	<label onMouseDown="alert('If you want to use this feature upgrade to Pro Version'); return false;"><input type="radio" name="youtube_embed_disable_keyboard_radio" <?php checked($youtube_embed_disable_keyboard,'1'); ?> value="1" onMouseDown="alert('If you want to use this feature upgrade to Pro Version'); return false;">Enable</label>
-                        <label onMouseDown="alert('If you want to use this feature upgrade to Pro Version'); return false;"><input type="radio" name="youtube_embed_disable_keyboard_radio" <?php checked($youtube_embed_disable_keyboard,'0'); ?> value="0" onMouseDown="alert('If you want to use this feature upgrade to Pro Version'); return false;">Disable</label>
-                        <input type="hidden" name="youtube_embed_disable_keyboard" id="youtube_embed_disable_keyboard" value="<?php echo $youtube_embed_disable_keyboard; ?>">
-                    </td>
-                </tr>                
-            </tbody>
-            <tfoot>
-                <tr>
-                    <th colspan="2" width="100%"><button type="button" onClick="insert_youtube_embed()" id="save_button_design" class="save_button button button-primary"><span class="save_button_span">Insert Video</span></button></th>
-                	<th  width="100%"><button type="button" class="save_button button button-primary" style="float:right" onClick="tb_remove()">Close</button></th>
-                </tr>
-            </tfoot>
-		</table>
-	<br /><br /><span class="error_massage"></span>
-     <style>
-		.popup_settings{
-			<?php echo $youtube_embed_show_popup?'':'display:none;'; ?>
+		wp_register_style( 'wpdevart-youtube-jquery-ui', $this->plugin_url . 'admin/styles/jquery-ui.css', array(), $version );
+		wp_register_style( 'wpdevart-youtube-admin', $this->plugin_url . 'admin/styles/admin_themplate.css', array(), $version );
+
+		if ( isset( $this->page_hooks['content'] ) && $hook_suffix === $this->page_hooks['content'] ) {
+			$this->enqueue_settings_page_assets( 'content' );
+		} elseif ( isset( $this->page_hooks['widget'] ) && $hook_suffix === $this->page_hooks['widget'] ) {
+			$this->enqueue_settings_page_assets( 'widget' );
+		} elseif ( isset( $this->page_hooks['featured'] ) && $hook_suffix === $this->page_hooks['featured'] ) {
+			wp_enqueue_style( 'wpdevart-youtube-admin' );
+			wp_enqueue_style( 'wpdevart-youtube-featured-plugins', $this->plugin_url . 'admin/styles/featured_plugins.css', array(), $version );
+		} elseif ( isset( $this->page_hooks['hire'] ) && $hook_suffix === $this->page_hooks['hire'] ) {
+			wp_enqueue_style( 'wpdevart-youtube-hire-expert', $this->plugin_url . 'admin/styles/hire_expert.css', array(), $version );
+		} elseif ( in_array( $hook_suffix, array( 'post.php', 'post-new.php' ), true ) && current_user_can( 'edit_posts' ) ) {
+			// The "Add Youtube Video" window of the classic editor.
+			wp_enqueue_style( 'wpdevart-youtube-jquery-ui' );
+			wp_enqueue_style( 'wpdevart-youtube-insert-window', $this->plugin_url . 'admin/styles/insert_window.css', array(), $version );
+			wp_enqueue_script( 'wpdevart-youtube-insert-window', $this->plugin_url . 'admin/scripts/insert-window.js', array( 'jquery', 'jquery-ui-slider' ), $version, true );
+			wp_localize_script(
+				'wpdevart-youtube-insert-window',
+				'wpdevartYoutubeInsert',
+				array(
+					'proMessage'   => self::PRO_FEATURE_MESSAGE,
+					'enterIdAlert' => 'enter url please',
+				)
+			);
+		} elseif ( 'widgets.php' === $hook_suffix ) {
+			$this->enqueue_widget_form_assets();
 		}
-   </style>
-    <script type="text/javascript">
-			
+	}
 
-	 		jQuery('#youtube_embed_set_initial_volume_checkbox').click(function(){
-				if(jQuery(this).prop('checked')==true){
-					jQuery('.youtube_embed_set_initial_volume').show('normal');
-				}
-				else{
-					jQuery('.youtube_embed_set_initial_volume').hide('normal');
-				}
-			});
-			jQuery('.youtube_embed_show_in_popup_radios').click(function(){
-				if(jQuery(this).val()=='1'){
-					jQuery('.popup_settings').show('normal');
-				}
-				else{
-					jQuery('.popup_settings').hide('normal');
-				}
-			});
-			jQuery( "#youtube_embed_initial_volume_div" ).slider({
-				range: "min",
-				value: "<?php echo ($youtube_embed_initial_volume)?$youtube_embed_initial_volume:'100';  ?>",
-				min: 0,
-				max: 100,
-				slide: function( event, ui ) {
-					return false;
-				}
-			});
-			
-			jQuery( "#youtube_embed_initial_volume_span" ).html( '<?php echo ($youtube_embed_initial_volume)?$youtube_embed_initial_volume:'100';  ?>%' );
-        function insert_youtube_embed() {
-			if(jQuery('#youtube_embed_video').val()){
-				var generete_atributes='';
-				
-                tagtext = '[wpdevart_youtube'+' caption="'+jQuery('#youtube_embed_caption').val()+'" align="'+jQuery('#youtube_embed_align').val()+'"]'+jQuery('#youtube_embed_video').val()+'[/wpdevart_youtube]';
-                window.send_to_editor(tagtext);
-              	tb_remove()
-            }
-			else{
-				alert('enter url please')
-			}
-        }
-		jQuery('.slider_parametrs,.ui-slider-handle').mousedown(function(){
-			alert('If you want to use this feature upgrade to Pro Version');
-			return false;
-		})
-    </script>
-    <?php
-	die();
+	/**
+	 * Assets of the "Post/Page Defaults" and "Widget Defaults" pages.
+	 *
+	 * @param string $page 'content' or 'widget'.
+	 */
+	private function enqueue_settings_page_assets( $page ) {
+		$settings_page = ( 'widget' === $page ) ? $this->widget_default : $this->content_default;
+
+		wp_enqueue_style( 'wpdevart-youtube-jquery-ui' );
+		wp_enqueue_style( 'wpdevart-youtube-admin' );
+		wp_enqueue_script( 'wpdevart-youtube-settings-page', $this->plugin_url . 'admin/scripts/settings-page.js', array( 'jquery', 'jquery-ui-slider' ), WPDEVART_YOUTUBE_VERSION, true );
+		wp_localize_script( 'wpdevart-youtube-settings-page', 'wpdevartYoutubeSettings', $settings_page->script_data() );
 	}
-	
-    /*############ The menu Function #############*/	
-	
-	public function create_menu(){
-		global $submenu;
-		$youtube_sub_slug=str_replace( ' ', '-', $this->menu_name);
-		$manage_page_main = add_menu_page( $this->menu_name, $this->menu_name, 'manage_options', str_replace( ' ', '-', $this->menu_name), array($this->content_default_params, 'controller_page'),$this->plugin_url.'admin/images/icon-youtube.png');
-		add_submenu_page( str_replace( ' ', '-', $this->menu_name), 'Post/Page Defaults', 'Post/Page Defaults', 'manage_options', str_replace( ' ', '-', $this->menu_name), array($this->content_default_params, 'controller_page'));
-		$page_widget	  = add_submenu_page( str_replace( ' ', '-', $this->menu_name), 'Widget Defaults', 'Widget Defaults', 'manage_options', 'youtube-plus-widget-default', array($this->widget_default_params, 'controller_page'));
-		$page_featured	  = add_submenu_page( str_replace( ' ', '-', $this->menu_name), 'Featured Plugins', 'Featured Plugins', 'manage_options', 'youtube-plus-featured-plugins', array($this->featured_plugins, 'controller_page'));
-		$hire_expert	  = add_submenu_page( str_replace( ' ', '-', $this->menu_name), 'Hire an Expert', '<span style="color:#00ff66" >Hire an Expert</span>', 'manage_options', 'youtube-plus-hire-expert', array($this->hire_expert, 'controller_page'));
-		add_action('admin_print_styles-' .$manage_page_main, array($this,'menu_requeried_scripts'));
-		add_action('admin_print_styles-' .$page_widget, array($this,'menu_requeried_scripts'));
-		add_action('admin_print_styles-' .$page_featured, array($this,'menu_requeried_scripts'));
-		add_action('admin_print_styles-' .$hire_expert, array($this,'menu_hire_expert_requeried_scripts'));
-		if(isset($submenu[$youtube_sub_slug]))
-			add_submenu_page( $youtube_sub_slug, "Support or Any Ideas?", "<span style='color:#00ff66' >Support or Any Ideas?</span>", 'manage_options',"wpdevar_youtube_any_ideas",array($this, 'any_ideas'),156);
-		if(isset($submenu[$youtube_sub_slug]))
-			$submenu[$youtube_sub_slug][4][2]=wpdevart_youtube_support_url;
+
+	/**
+	 * Assets of the widget settings form (Widgets screen and Customizer).
+	 */
+	public function enqueue_widget_form_assets() {
+		wp_enqueue_style( 'wpdevart-youtube-jquery-ui', $this->plugin_url . 'admin/styles/jquery-ui.css', array(), WPDEVART_YOUTUBE_VERSION );
+		wp_enqueue_script( 'wpdevart-youtube-widget-form', $this->plugin_url . 'admin/scripts/widget-form.js', array( 'jquery', 'jquery-ui-slider' ), WPDEVART_YOUTUBE_VERSION, true );
+		wp_localize_script( 'wpdevart-youtube-widget-form', 'wpdevartYoutubeWidget', array( 'proMessage' => self::PRO_FEATURE_MESSAGE ) );
 	}
-	/*#################### The required scripts function ########################*/	
-	
-	public function menu_requeried_scripts(){
-		wp_enqueue_script('jquery-ui-style');
-		wp_enqueue_script('jquery');	
-		wp_enqueue_script('jquery-ui-core');
-		wp_enqueue_script("jquery-ui-widget");
-		wp_enqueue_script("jquery-ui-mouse");
-		wp_enqueue_script("jquery-ui-slider");
-		wp_enqueue_script("jquery-ui-sortable");
-		wp_enqueue_script('wp-color-picker');	
-		wp_enqueue_style("jquery-ui-style");
-		wp_enqueue_style("admin_style");		
-		wp_enqueue_style( 'wp-color-picker' );
-		wp_enqueue_style('admin_style_youtube_embed', $this->plugin_url . 'admin/styles/admin_themplate.css');
-			
+
+	/**
+	 * Prints the "Add Youtube Video" button above the classic editor.
+	 */
+	public function editor_button() {
+		if ( ! current_user_can( 'edit_posts' ) ) {
+			return;
+		}
+		$window_url = add_query_arg(
+			array(
+				'action'   => 'youtube_embed_window_manager',
+				'_wpnonce' => wp_create_nonce( 'youtube_embed_window_manager' ),
+				'width'    => 640,
+				'height'   => 750,
+			),
+			admin_url( 'admin-ajax.php' )
+		);
+		echo '<a class="button thickbox" title="' . esc_attr__( 'Insert YouTube videos in posts/pages', 'youtube-video-player' ) . '" href="' . esc_url( $window_url ) . '">'
+			. '<span class="wp-media-buttons-icon" style="background: url(' . esc_url( $this->plugin_url . 'admin/images/icon-youtube_post.png' ) . '); background-repeat: no-repeat; background-position: left bottom;"></span>'
+			. esc_html__( 'Add Youtube Video', 'youtube-video-player' ) . '</a>';
 	}
-	
-    /*############ Function for the Hire an Expert page ##################*/	
-	
-	public function menu_hire_expert_requeried_scripts(){
-		wp_enqueue_style("wpdevart_youtube_hire_expert",$this->plugin_url.'admin/styles/hire_expert.css');			
+
+	/**
+	 * Prints a "Pro feature" radio group of the insert window.
+	 *
+	 * @param string $name    Field name.
+	 * @param string $current Current value.
+	 * @param array  $options Value => label.
+	 */
+	private function pro_radio_group( $name, $current, $options ) {
+		foreach ( $options as $option_value => $label ) {
+			echo '<label class="wpdevart-youtube-pro-feature"><input class="wpdevart-youtube-pro-feature" type="radio" name="' . esc_attr( $name . '_radio' ) . '" ' . checked( (string) $current, (string) $option_value, false ) . ' value="' . esc_attr( $option_value ) . '">' . esc_html( $label ) . '</label>';
+		}
+		echo '<input type="hidden" name="' . esc_attr( $name ) . '" id="' . esc_attr( $name ) . '" value="' . esc_attr( $current ) . '">';
 	}
-	
+
+	/**
+	 * Prints the first cell of a row of the insert window.
+	 *
+	 * @param string $title       Title.
+	 * @param bool   $pro_feature Whether the field is a Pro feature.
+	 */
+	private function title_cell( $title, $pro_feature = true ) {
+		echo '<td>' . esc_html( $title );
+		if ( $pro_feature ) {
+			echo '<span class="pro_subtitle_span">' . esc_html__( 'Pro feature!', 'youtube-video-player' ) . '</span>';
+		}
+		echo '</td>';
+	}
+
+	/**
+	 * Content of the "Add Youtube Video" window (loaded with AJAX into a ThickBox window of the classic editor).
+	 */
+	public function insert_window() {
+		check_ajax_referer( 'youtube_embed_window_manager' );
+		if ( ! current_user_can( 'edit_posts' ) ) {
+			wp_die( esc_html__( 'Sorry, you are not allowed to do that.', 'youtube-video-player' ), 403 );
+		}
+
+		$settings = Wpdevart_Youtube_Helper::get_saved_settings(
+			array(
+				'youtube_embed_width'                   => '640',
+				'youtube_embed_height'                  => '360',
+				'youtube_embed_align'                   => 'left',
+				'youtube_embed_caption'                 => '',
+				'youtube_embed_autoplay'                => '0',
+				'youtube_embed_loop_video'              => '0',
+				'youtube_embed_enable_fullscreen'       => '1',
+				'youtube_embed_show_popup'              => '0',
+				'youtube_embed_show_youtube_icon'       => '1',
+				'youtube_embed_show_annotations'        => '0',
+				'youtube_embed_show_progress_bar_color' => 'red',
+				'youtube_embed_autohide_parameters'     => '1',
+				'youtube_embed_set_initial_volume'      => '',
+				'youtube_embed_initial_volume'          => '70',
+				'youtube_embed_disable_keyboard'        => '0',
+			)
+		);
+		$settings = array_map( array( $this, 'to_string' ), $settings );
+		$volume   = ( '' !== $settings['youtube_embed_initial_volume'] && '0' !== $settings['youtube_embed_initial_volume'] ) ? $settings['youtube_embed_initial_volume'] : '100';
+		?>
+		<div class="wpdevart-youtube-insert-window">
+		<a href="<?php echo esc_url( Wpdevart_Youtube_Plugin::PRO_URL ); ?>" target="_blank" style="color: #7052fb; font-weight: bold; font-size: 18px; text-decoration: none;">Upgrade to Pro Version</a>
+		<table class="wp-list-table widefat fixed posts youtube_settings_table" style="width: 100%; min-width:320px !important;table-layout: fixed;">
+			<tbody>
+				<tr>
+					<td width="40%">Video Id:</td>
+					<td><input type="text" style="width:95%;" name="youtube_embed_video" id="youtube_embed_video" placeholder="9bZkp7q19f0"></td>
+				</tr>
+				<tr>
+					<?php $this->title_cell( 'Playlist Id:' ); ?>
+					<td><input class="wpdevart-youtube-pro-feature" type="text" style="width:95%;" name="youtube_embed_playlist" id="youtube_embed_playlist" placeholder="RDQvRhanJ4wlw#t=124"></td>
+				</tr>
+				<tr>
+					<?php $this->title_cell( 'Width:' ); ?>
+					<td><input class="wpdevart-youtube-pro-feature" type="text" name="youtube_embed_width" id="youtube_embed_width" value="<?php echo esc_attr( $settings['youtube_embed_width'] ); ?>"><span class="befor_input_small_desc">(px)</span></td>
+				</tr>
+				<tr>
+					<?php $this->title_cell( 'Height:' ); ?>
+					<td><input class="wpdevart-youtube-pro-feature" type="text" name="youtube_embed_height" id="youtube_embed_height" value="<?php echo esc_attr( $settings['youtube_embed_height'] ); ?>"><span class="befor_input_small_desc">(px)</span></td>
+				</tr>
+				<tr>
+					<?php $this->title_cell( 'Position:', false ); ?>
+					<td>
+						<select id="youtube_embed_align">
+							<option value="left" <?php selected( $settings['youtube_embed_align'], 'left' ); ?>>Left</option>
+							<option value="center" <?php selected( $settings['youtube_embed_align'], 'center' ); ?>>Center</option>
+							<option value="right" <?php selected( $settings['youtube_embed_align'], 'right' ); ?>>Right</option>
+						</select>
+					</td>
+				</tr>
+				<tr>
+					<?php $this->title_cell( 'Caption:', false ); ?>
+					<td><input type="text" name="youtube_embed_caption" id="youtube_embed_caption" value="<?php echo esc_attr( $settings['youtube_embed_caption'] ); ?>"></td>
+				</tr>
+				<tr>
+					<?php $this->title_cell( 'Autoplay:' ); ?>
+					<td class="radio_input"><?php $this->pro_radio_group( 'youtube_embed_autoplay', $settings['youtube_embed_autoplay'], array( '1' => 'Yes', '0' => 'No' ) ); ?></td>
+				</tr>
+				<tr>
+					<?php $this->title_cell( 'Player Theme:' ); ?>
+					<td>
+						<select id="youtube_embed_theme" class="wpdevart-youtube-pro-feature">
+							<option value="light">Light</option>
+							<option value="dark" selected="selected">Dark</option>
+						</select>
+					</td>
+				</tr>
+				<tr>
+					<?php $this->title_cell( 'Loop video:' ); ?>
+					<td class="radio_input"><?php $this->pro_radio_group( 'youtube_embed_loop_video', $settings['youtube_embed_loop_video'], array( '1' => 'Yes', '0' => 'No' ) ); ?></td>
+				</tr>
+				<tr>
+					<?php $this->title_cell( 'Show Full screen button:' ); ?>
+					<td class="radio_input"><?php $this->pro_radio_group( 'youtube_embed_enable_fullscreen', $settings['youtube_embed_enable_fullscreen'], array( '1' => 'Show', '0' => 'Hide' ) ); ?></td>
+				</tr>
+				<tr>
+					<?php $this->title_cell( 'Show related videos:' ); ?>
+					<td class="radio_input"><?php $this->pro_radio_group( 'youtube_embed_show_realted', '1', array( '1' => 'Show', '0' => 'Hide' ) ); ?></td>
+				</tr>
+				<tr>
+					<?php $this->title_cell( 'Show video in a popup:' ); ?>
+					<td class="radio_input">
+						<label class="wpdevart-youtube-pro-feature"><input type="radio" class="youtube_embed_show_in_popup_radios wpdevart-youtube-pro-feature" name="youtube_embed_show_popup_radio" value="1">Yes</label>
+						<label class="wpdevart-youtube-pro-feature"><input type="radio" class="youtube_embed_show_in_popup_radios wpdevart-youtube-pro-feature" name="youtube_embed_show_popup_radio" checked="checked" value="0">No</label>
+					</td>
+				</tr>
+				<tr class="popup_settings"<?php echo $settings['youtube_embed_show_popup'] ? '' : ' style="display:none;"'; ?>>
+					<?php $this->title_cell( 'Thumbnail width:' ); ?>
+					<td><input class="wpdevart-youtube-pro-feature" type="text" name="youtube_embed_thumb_popup_width" id="youtube_embed_thumb_popup_width" value="600"><span class="befor_input_small_desc">(px)</span></td>
+				</tr>
+				<tr>
+					<?php $this->title_cell( 'Show YouTube icon:' ); ?>
+					<td class="radio_input"><?php $this->pro_radio_group( 'youtube_embed_show_youtube_icon', $settings['youtube_embed_show_youtube_icon'], array( '1' => 'Yes', '0' => 'No' ) ); ?></td>
+				</tr>
+				<tr>
+					<?php $this->title_cell( 'Show annotations:' ); ?>
+					<td class="radio_input"><?php $this->pro_radio_group( 'youtube_embed_show_annotations', $settings['youtube_embed_show_annotations'], array( '1' => 'Yes', '0' => 'No' ) ); ?></td>
+				</tr>
+				<tr>
+					<?php $this->title_cell( 'Progress bar color:' ); ?>
+					<td class="radio_input"><?php $this->pro_radio_group( 'youtube_embed_show_progress_bar_color', $settings['youtube_embed_show_progress_bar_color'], array( 'red' => 'Red', 'white' => 'White' ) ); ?></td>
+				</tr>
+				<tr>
+					<?php $this->title_cell( 'Auto hide Parameters:' ); ?>
+					<td class="radio_input"><?php $this->pro_radio_group( 'youtube_embed_autohide_parameters', $settings['youtube_embed_autohide_parameters'], array( '1' => 'Yes', '0' => 'No' ) ); ?></td>
+				</tr>
+				<tr>
+					<?php $this->title_cell( 'Initial Volume:' ); ?>
+					<td>
+						<label class="wpdevart-youtube-pro-feature"><input class="wpdevart-youtube-pro-feature" type="checkbox" name="youtube_embed_set_initial_volume_checkbox" id="youtube_embed_set_initial_volume_checkbox" <?php checked( $settings['youtube_embed_set_initial_volume'], '1' ); ?> value="1">Set initial value</label>
+						<div class="div_included_slider youtube_embed_set_initial_volume"<?php echo ( '1' === $settings['youtube_embed_set_initial_volume'] ) ? '' : ' style="display:none;"'; ?>>
+							<input type="hidden" name="youtube_embed_initial_volume" id="youtube_embed_initial_volume" class="slider_input" value="<?php echo esc_attr( $settings['youtube_embed_initial_volume'] ); ?>">
+							<div class="slider_parametrs wpdevart-youtube-pro-feature" id="youtube_embed_initial_volume_div" data-volume="<?php echo esc_attr( $volume ); ?>"></div>
+							<span id="youtube_embed_initial_volume_span" class="slider_span"><?php echo esc_html( $volume . '%' ); ?></span>
+						</div>
+						<input type="hidden" name="youtube_embed_set_initial_volume" id="youtube_embed_set_initial_volume" value="<?php echo esc_attr( $settings['youtube_embed_set_initial_volume'] ); ?>">
+					</td>
+				</tr>
+				<tr>
+					<?php $this->title_cell( 'Disable player keyboard:' ); ?>
+					<td class="radio_input"><?php $this->pro_radio_group( 'youtube_embed_disable_keyboard', $settings['youtube_embed_disable_keyboard'], array( '1' => 'Enable', '0' => 'Disable' ) ); ?></td>
+				</tr>
+			</tbody>
+			<tfoot>
+				<tr>
+					<th colspan="2" width="100%"><button type="button" id="youtube_embed_insert_button" class="save_button button button-primary"><span class="save_button_span">Insert Video</span></button></th>
+					<th width="100%"><button type="button" id="youtube_embed_close_button" class="save_button button button-primary" style="float:right">Close</button></th>
+				</tr>
+			</tfoot>
+		</table>
+		<br /><br /><span class="error_massage"></span>
+		</div>
+		<?php
+		wp_die();
+	}
+
+	/**
+	 * Casts a saved option value to a string.
+	 *
+	 * @param mixed $value Value.
+	 * @return string
+	 */
+	public function to_string( $value ) {
+		return is_scalar( $value ) ? (string) $value : '';
+	}
 }

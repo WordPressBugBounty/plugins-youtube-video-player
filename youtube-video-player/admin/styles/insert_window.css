@@ -1,0 +1,20 @@
+/* "Add Youtube Video" window of the classic editor */
+.wpdevart-youtube-insert-window .slider_parametrs {
+	padding-left: 5px;
+	width: 180px;
+	float: left;
+	margin-top: 2px;
+}
+#TB_ajaxContent:has(.wpdevart-youtube-insert-window) {
+	width: initial !important;
+	height: initial !important;
+}
+#TB_window:has(.wpdevart-youtube-insert-window) {
+	overflow: auto !important;
+}
+.wpdevart-youtube-insert-window #youtube_embed_initial_volume_span {
+	padding-left: 12px;
+}
+.wpdevart-youtube-insert-window .pro_subtitle_span {
+	color: #7052fb;
+}

@@ -1,115 +1,95 @@
 <?php
-class youtube_embed_front_end {
-	private $menu_name;
-	private $plugin_url;
-	private $plugin_path;
-	private $params;
-	public static $statatic_id_number;
+/**
+ * The [wpdevart_youtube] shortcode.
+ *
+ * @package youtube-video-player
+ */
 
-	/*############ Construct function ##################*/
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
 
-	function __construct($params) {
-		self::$statatic_id_number = 1;
-		if (isset($params['plugin_url']))
-			$this->plugin_url = $params['plugin_url'];
-		else
-			$this->plugin_url = trailingslashit(dirname(plugins_url('', __FILE__)));
-		// Set the plugin path
-		if (isset($params['plugin_path']))
-			$this->plugin_path = $params['plugin_path'];
-		else
-			$this->plugin_path = trailingslashit(dirname(plugin_dir_path(__FILE__)));
+/**
+ * Renders the [wpdevart_youtube]VIDEO_ID[/wpdevart_youtube] shortcode.
+ */
+class Wpdevart_Youtube_Front_End {
 
-		add_filter('wp_head', array($this, 'script_and_styles'), 1);
-		add_shortcode('wpdevart_youtube', array($this, 'shortcode'));
+	/**
+	 * Constructor.
+	 */
+	public function __construct() {
+		add_shortcode( 'wpdevart_youtube', array( $this, 'shortcode' ) );
 	}
 
-	/*############  Function for the shortcode ################*/
+	/**
+	 * Enqueues the script that sets the initial player volume.
+	 */
+	public static function enqueue_volume_script() {
+		wp_enqueue_script( 'youtube_api_js' );
+	}
 
-	public function shortcode($atts, $content) {
-		if (!$content) {
-			return '<span style="color:red; font-size:16px">Set Vidio id</span>';
+	/**
+	 * Shortcode output.
+	 *
+	 * @param array|string $atts    Shortcode attributes.
+	 * @param string       $content Video ID.
+	 * @return string
+	 */
+	public function shortcode( $atts, $content = '' ) {
+		$video_id = Wpdevart_Youtube_Helper::sanitize_video_id( $content );
+		if ( '' === $video_id ) {
+			return '<span style="color:red; font-size:16px">' . esc_html__( 'Set Video Id', 'youtube-video-player' ) . '</span>';
 		}
-		$voloutput = '';
 
-
-		$initial_values = array(
-			"youtube_embed_width"  				=> "640",
-			"youtube_embed_height"  			=> "360",
-			"youtube_embed_align"  				=> "left",
-			"youtube_embed_caption"  			=> "",
-			"youtube_embed_autoplay"  			=> "0",
-			"youtube_embed_theme"  				=> "dark",
-			"youtube_embed_loop_video"  		=> "0",
-			"youtube_embed_enable_fullscreen"  	=> "1",
-			"youtube_embed_show_title"  		=> "1",
-			"youtube_embed_show_youtube_icon"  	=> "1",
-			"youtube_embed_show_annotations"  	=> "0",
-			"youtube_embed_show_progress_bar_color" => "red",
-			"youtube_embed_autohide_parameters"  	=> "1",
-			"youtube_embed_set_initial_volume" => "",
-			"youtube_embed_initial_volume" 		=> "90",
-			"youtube_embed_disable_keyboard"  	=> "0"
+		$defaults = array(
+			'width'                   => '640',
+			'height'                  => '360',
+			'align'                   => 'left',
+			'caption'                 => '',
+			'autoplay'                => '0',
+			'theme'                   => 'dark',
+			'loop_video'              => '0',
+			'enable_fullscreen'       => '1',
+			'show_title'              => '1',
+			'show_youtube_icon'       => '1',
+			'show_annotations'        => '0',
+			'show_progress_bar_color' => 'red',
+			'autohide_parameters'     => '1',
+			'set_initial_volume'      => '',
+			'initial_volume'          => '90',
+			'disable_keyboard'        => '0',
 		);
-		if (!is_array($atts)) {
-			$atts = array();
-		}
-		foreach ($initial_values as $key => $value) {
-			if (!(get_option($key, 12365498798465132148947984651) == 12365498798465132148947984651)) {
-				$coming_key = str_replace('youtube_embed_', '', $key);
-				if (!isset($atts[$coming_key]) || $atts[$coming_key] == "")
-					$atts[$coming_key] = get_option($key);
-			} else {
-				$coming_key = str_replace('youtube_embed_', '', $key);
-				$$key = $value;
-				if (!isset($atts[$coming_key])  || $atts[$coming_key] == "")
-					$atts[$coming_key] = $value;
-			}
-		}
+		$atts     = Wpdevart_Youtube_Helper::merge_shortcode_atts( $defaults, $atts, 'youtube_embed_' );
 
-		$allowfullScreen = '';
-		$voloutput = '';
-		if ($atts['set_initial_volume'] == 'true' || $atts['set_initial_volume'] == '1')
-			$voloutput = ' data-volume="' . intval($atts['initial_volume']) . '" ';
-		if ($atts['enable_fullscreen'] == '1')
-			$allowfullScreen = ' allowFullScreen="true"';
-		$parametrs = array(
-			'autoplay' => intval($atts['autoplay']),
-			'theme' => 'dark',
-			'loop' => intval($atts['loop_video']),
-			'fs' => intval($atts['enable_fullscreen']),
-			'showinfo' => intval($atts['show_title']),
+		$volume_attribute = '';
+		if ( in_array( (string) $atts['set_initial_volume'], array( 'true', '1' ), true ) ) {
+			$volume_attribute = ' data-volume="' . esc_attr( (string) intval( $atts['initial_volume'] ) ) . '"';
+			self::enqueue_volume_script();
+		}
+		$fullscreen_attribute = ( '1' === (string) $atts['enable_fullscreen'] ) ? ' allowFullScreen="true"' : '';
+
+		$parameters = array(
+			'autoplay'       => intval( $atts['autoplay'] ),
+			'theme'          => 'dark',
+			'loop'           => intval( $atts['loop_video'] ),
+			'fs'             => intval( $atts['enable_fullscreen'] ),
+			'showinfo'       => intval( $atts['show_title'] ),
 			'modestbranding' => $atts['show_youtube_icon'] ? '0' : '1',
 			'iv_load_policy' => $atts['show_annotations'] ? '1' : '3',
-			'color' => ($atts['show_progress_bar_color']=='white')?'white':'red',
-			'autohide' => intval($atts['autohide_parameters']),
-			'disablekb' => intval($atts['disable_keyboard']),
-			'enablejsapi' => '1',
-			'version' => '3',
+			'color'          => ( 'white' === $atts['show_progress_bar_color'] ) ? 'white' : 'red',
+			'autohide'       => intval( $atts['autohide_parameters'] ),
+			'disablekb'      => intval( $atts['disable_keyboard'] ),
+			'enablejsapi'    => '1',
+			'version'        => '3',
 		);
-		$link_youtube = 'https://www.youtube.com/embed/' . $content;
-		$link_youtube = add_query_arg($parametrs, $link_youtube);
-		$code = '<div style="text-algn:' . $this->correct_align($atts['align']) . '"><span style="display:inline-block;text-align:center;"><iframe allow="autoplay" class="youtube_embed_iframe"   ' . $voloutput . $allowfullScreen . ' style="width:' . intval($atts['width']) . 'px; height:' . intval($atts['height']) . 'px" src="' . $link_youtube . '"></iframe></span></div>';
-		return $code;
+		$src        = add_query_arg( $parameters, 'https://www.youtube.com/embed/' . $video_id );
+
+		// "text-algn" is kept as in previous versions so the layout of existing pages does not change.
+		return '<div style="text-algn:' . esc_attr( Wpdevart_Youtube_Helper::sanitize_align( $atts['align'] ) ) . '">'
+			. '<span style="display:inline-block;text-align:center;">'
+			. '<iframe allow="autoplay" class="youtube_embed_iframe"' . $volume_attribute . $fullscreen_attribute
+			. ' style="width:' . esc_attr( (string) intval( $atts['width'] ) ) . 'px; height:' . esc_attr( (string) intval( $atts['height'] ) ) . 'px"'
+			. ' src="' . esc_url( $src ) . '"></iframe>'
+			. '</span></div>';
 	}
-
-	/*#################### Script and Styles functions ########################*/
-
-	public function script_and_styles() {
-		add_thickbox();
-		wp_enqueue_script('jquery');
-		wp_enqueue_script('youtube_front_end_api_js');
-		wp_enqueue_script('youtube_api_js');
-		wp_enqueue_style('front_end_youtube_style');
-	}
-
-	/*#################### Functions for correcting the alignment ########################*/
-	
-	private function correct_align($align){
-		if($align == 'left' || $align == 'center' ||$align == 'right'){
-			return $align;
-		}
-		return 'left';
-	}
-
 }

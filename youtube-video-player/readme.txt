@@ -1,15 +1,15 @@
-=== YouTube Embed, Playlist and Popup by WpDevArt ===
+=== Video Embed, Playlist & Popup for YouTube ===
 Contributors: wpdevart
 Donate link: https://wpdevart.com/wordpress-youtube-embed-plugin
-Tags:  youtube, youtube playlist, youtube player, youtube widget, youtube embed
-Requires at least: 3.2.0
-Tested up to: 6.7
-Stable tag: 2.6.6
+Tags: youtube, youtube playlist, youtube player, youtube widget, youtube embed
+Requires at least: 4.7
+Tested up to: 7.2
+Requires PHP: 5.6
+Stable tag: 2.7.0
 License: GPLv3
-License URI: http://www.gnu.org/licenses/gpl-3.0.html
+License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
-YouTube Embed plugin is an convenient tool for adding video to your website. 
-Use our plugin to add videos in posts/pages, widgets. Our plugin has user-friendly and simple admin panel, so you can insert videos very easily and quickly.
+Add YouTube videos to posts, pages and widgets with a shortcode, a block or a widget, and set default player options for all of them.
 
 == Description ==
 
@@ -48,6 +48,18 @@ You can upgrade the free version to [YouTube Embed Pro](https://wpdevart.com/wor
 ### If you found any bug in our plugin or have a question contact us at support@wpdevart.com.
 
 Our plugin have a good functionality. You can set a lot of parameters for your player.
+
+== External services ==
+
+This plugin embeds videos from YouTube, a service provided by Google.
+
+* **YouTube video player** - every video added with the shortcode, the block or the widget is shown in an iframe loaded from https://www.youtube.com/embed/. When a visitor opens a page with a video, the visitor's browser connects to YouTube and sends the video ID, the player options, the visitor's IP address and browser information.
+* **YouTube IFrame Player API** - when a custom initial volume is set for a video, the page also loads the script https://www.youtube.com/iframe_api to set that volume. The same visitor data is sent to YouTube.
+
+Nothing is sent to YouTube from pages without a video.
+
+* YouTube Terms of Service: https://www.youtube.com/t/terms
+* Google Privacy Policy: https://policies.google.com/privacy
 
 == Installation ==
 
@@ -801,6 +813,24 @@ No dear users, you need to pay only once for pro version.
 = 2.6.6 =
 
 * Fixed a bug.
+
+= 2.6.7 =
+
+* tested.
+
+= 2.7.0 =
+
+* Security: the plugin no longer loads the ThickBox library on the front end (CVE-2025-2537).
+* Security: all output is escaped, all input is sanitized and validated, and every admin action checks the user's capability and a nonce.
+* The player script is loaded only on pages that show a video with a custom volume.
+* If YouTube Embed Pro is active, the free version now pauses itself instead of conflicting with it.
+* Tested with WordPress 7.2.
+
+== Upgrade Notice ==
+
+= 2.7.0 =
+
+Security release, please update. Your settings, shortcodes, blocks and widgets keep working.
 
 == Other Notes ==
 

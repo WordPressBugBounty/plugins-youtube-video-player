@@ -410,7 +410,7 @@
 	} )
 } )(
 	window.wp.blocks,
-	window.wp.editor,
+	window.wp.blockEditor || window.wp.editor,
 	window.wp.i18n,
 	window.wp.element,
 	window.wp.components,

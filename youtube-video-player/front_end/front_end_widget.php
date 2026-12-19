@@ -1,390 +1,334 @@
 <?php
+/**
+ * The YouTube Embed widget.
+ *
+ * @package youtube-video-player
+ */
 
-/*############ YOUTUBE EMBED WIDGET CLASS ##################*/
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
 
-class youtube_embed_widget extends WP_Widget {
-	// Constructor //	
-	function __construct() {
-		$widget_ops = array('classname' => 'youtube_embed_widget', 'description' => 'YouTube Embed'); // Widget Settings
-		$control_ops = array('id_base' => 'youtube_embed_widget'); // Widget Control Settings
-		parent::__construct('youtube_embed_widget', 'YouTube Embed', $widget_ops, $control_ops); // Creating widget
+/**
+ * YouTube Embed widget. The id_base "youtube_embed_widget" is kept so existing widgets keep working.
+ */
+class Wpdevart_Youtube_Embed_Widget extends WP_Widget {
+
+	/**
+	 * Constructor.
+	 */
+	public function __construct() {
+		parent::__construct(
+			'youtube_embed_widget',
+			'YouTube Embed',
+			array(
+				'classname'   => 'youtube_embed_widget',
+				'description' => 'YouTube Embed',
+			),
+			array( 'id_base' => 'youtube_embed_widget' )
+		);
 	}
 
-	/*############ YouTube Widget Function ##################*/
+	/**
+	 * Setting types, used to sanitize the saved values.
+	 *
+	 * @return array Field name => type.
+	 */
+	private function field_types() {
+		return array(
+			'youtube_embed_widget_video'                   => 'video',
+			'youtube_embed_widget_playlist'                => 'playlist',
+			'youtube_embed_widget_width'                   => 'dimension',
+			'youtube_embed_widget_height'                  => 'dimension',
+			'youtube_embed_widget_align'                   => array( 'left', 'center', 'right' ),
+			'youtube_embed_widget_caption'                 => 'html',
+			'youtube_embed_widget_autoplay'                => 'bool',
+			'youtube_embed_widget_loop_video'              => 'bool',
+			'youtube_embed_widget_enable_fullscreen'       => 'bool',
+			'youtube_embed_widget_show_youtube_icon'       => 'bool',
+			'youtube_embed_widget_show_annotations'        => 'bool',
+			'youtube_embed_widget_show_progress_bar_color' => array( 'red', 'white' ),
+			'youtube_embed_widget_autohide_parameters'     => 'bool',
+			'youtube_embed_widget_set_initial_volume'      => 'bool',
+			'youtube_embed_widget_initial_volume'          => 'volume',
+			'youtube_embed_widget_disable_keyboard'        => 'bool',
+		);
+	}
 
-	function widget($args, $instance) {
-		extract($args);
-		// Before widget part //
-		echo $before_widget;
-		$title = $instance['title'];
-		// Widget Title  //
-		if (isset($title) && $title) {
-			echo $before_title . $title . $after_title;
+	/**
+	 * Default values of a new widget.
+	 *
+	 * @return array
+	 */
+	private function default_values() {
+		return array(
+			'title'                                        => '',
+			'youtube_embed_widget_video'                   => '',
+			'youtube_embed_widget_playlist'                => '',
+			'youtube_embed_widget_width'                   => '320',
+			'youtube_embed_widget_height'                  => '265',
+			'youtube_embed_widget_align'                   => 'left',
+			'youtube_embed_widget_caption'                 => '',
+			'youtube_embed_widget_autoplay'                => '0',
+			'youtube_embed_widget_loop_video'              => '0',
+			'youtube_embed_widget_enable_fullscreen'       => '1',
+			'youtube_embed_widget_show_youtube_icon'       => '1',
+			'youtube_embed_widget_show_annotations'        => '0',
+			'youtube_embed_widget_show_progress_bar_color' => 'red',
+			'youtube_embed_widget_autohide_parameters'     => '1',
+			'youtube_embed_widget_set_initial_volume'      => '',
+			'youtube_embed_widget_initial_volume'          => '90',
+			'youtube_embed_widget_disable_keyboard'        => '0',
+		);
+	}
+
+	/**
+	 * Returns an instance value as a string.
+	 *
+	 * @param array  $instance Widget instance.
+	 * @param string $key      Field name.
+	 * @return string
+	 */
+	private function value( $instance, $key ) {
+		return ( isset( $instance[ $key ] ) && is_scalar( $instance[ $key ] ) ) ? (string) $instance[ $key ] : '';
+	}
+
+	/**
+	 * Widget output.
+	 *
+	 * @param array $args     Sidebar arguments.
+	 * @param array $instance Widget settings.
+	 */
+	public function widget( $args, $instance ) {
+		echo wp_kses_post( $args['before_widget'] );
+
+		$title = apply_filters( 'widget_title', $this->value( $instance, 'title' ), $instance, $this->id_base );
+		if ( $title ) {
+			echo wp_kses_post( $args['before_title'] ) . esc_html( $title ) . wp_kses_post( $args['after_title'] );
 		}
-		// Widget output part //
-		if (!$instance['youtube_embed_widget_video']) {
-			echo '<span style="color:red; font-size:16px">Set Vidio id</span>';
+
+		$video_id = Wpdevart_Youtube_Helper::sanitize_video_id( $this->value( $instance, 'youtube_embed_widget_video' ) );
+		if ( '' === $video_id ) {
+			echo '<span style="color:red; font-size:16px">' . esc_html__( 'Set Video Id', 'youtube-video-player' ) . '</span>';
+			echo wp_kses_post( $args['after_widget'] );
 			return;
 		}
 
-		$allowfullScreen = '';
-		$voloutput = '';
-
-		if ($instance['youtube_embed_widget_set_initial_volume'] == 'true' || $instance['youtube_embed_widget_set_initial_volume'] == '1')
-			$voloutput = ' data-volume="' . $instance['youtube_embed_widget_initial_volume'] . '" ';
-		if ($instance['youtube_embed_widget_enable_fullscreen'] == '1')
-			$allowfullScreen = ' allowFullScreen="true"';
-		$parametrs = array(
-			'autoplay' => intval($instance['youtube_embed_widget_autoplay']),
-			'theme' => 'dark',
-			'loop' => intval($instance['youtube_embed_widget_loop_video']),
-			'fs' => intval($instance['youtube_embed_widget_enable_fullscreen']),
-			'modestbranding' => $instance['youtube_embed_widget_show_youtube_icon'] ? '0' : '1',
-			'iv_load_policy' => $instance['youtube_embed_widget_show_annotations'] ? '1' : '3',
-			'color' => ($instance['youtube_embed_widget_show_progress_bar_color']=='white')?'white':'red',
-			'autohide' => intval($instance['youtube_embed_widget_autohide_parameters']),
-			'disablekb' => intval($instance['youtube_embed_widget_disable_keyboard']),
-			'enablejsapi' => '1',
-			'version' => '3',
-		);
-		if ($instance['youtube_embed_widget_playlist']) {
-			$parametrs['list'] = $instance['youtube_embed_widget_playlist'];
-		} else {
-			if ($instance['youtube_embed_widget_loop_video'])
-				$parametrs['playlist'] = $instance['youtube_embed_widget_video'];
+		$volume = '';
+		if ( in_array( $this->value( $instance, 'youtube_embed_widget_set_initial_volume' ), array( 'true', '1' ), true ) ) {
+			$volume = (string) intval( $this->value( $instance, 'youtube_embed_widget_initial_volume' ) );
+			Wpdevart_Youtube_Front_End::enqueue_volume_script();
 		}
+		$fullscreen = ( '1' === $this->value( $instance, 'youtube_embed_widget_enable_fullscreen' ) );
 
-		$link_youtube = '//www.youtube.com/embed/' . $instance['youtube_embed_widget_video'];
-		$link_youtube = add_query_arg($parametrs, $link_youtube);
+		$parameters = array(
+			'autoplay'       => intval( $this->value( $instance, 'youtube_embed_widget_autoplay' ) ),
+			'theme'          => 'dark',
+			'loop'           => intval( $this->value( $instance, 'youtube_embed_widget_loop_video' ) ),
+			'fs'             => intval( $this->value( $instance, 'youtube_embed_widget_enable_fullscreen' ) ),
+			'modestbranding' => $this->value( $instance, 'youtube_embed_widget_show_youtube_icon' ) ? '0' : '1',
+			'iv_load_policy' => $this->value( $instance, 'youtube_embed_widget_show_annotations' ) ? '1' : '3',
+			'color'          => ( 'white' === $this->value( $instance, 'youtube_embed_widget_show_progress_bar_color' ) ) ? 'white' : 'red',
+			'autohide'       => intval( $this->value( $instance, 'youtube_embed_widget_autohide_parameters' ) ),
+			'disablekb'      => intval( $this->value( $instance, 'youtube_embed_widget_disable_keyboard' ) ),
+			'enablejsapi'    => '1',
+			'version'        => '3',
+		);
+		$playlist   = Wpdevart_Youtube_Helper::sanitize_playlist_id( $this->value( $instance, 'youtube_embed_widget_playlist' ) );
+		if ( '' !== $playlist ) {
+			$parameters['list'] = $playlist;
+		} elseif ( $this->value( $instance, 'youtube_embed_widget_loop_video' ) ) {
+			$parameters['playlist'] = $video_id;
+		}
+		$src = add_query_arg( $parameters, 'https://www.youtube.com/embed/' . $video_id );
 
+		echo '<div style="text-align:' . esc_attr( Wpdevart_Youtube_Helper::sanitize_align( $this->value( $instance, 'youtube_embed_widget_align' ) ) ) . '">'
+			. '<span style="display:inline-block;text-align:center;">'
+			. '<iframe class="youtube_embed_iframe"'
+			. ( '' !== $volume ? ' data-volume="' . esc_attr( $volume ) . '"' : '' )
+			. ( $fullscreen ? ' allowFullScreen="true"' : '' )
+			. ' style="width:' . esc_attr( (string) intval( $this->value( $instance, 'youtube_embed_widget_width' ) ) ) . 'px; height:' . esc_attr( (string) intval( $this->value( $instance, 'youtube_embed_widget_height' ) ) ) . 'px"'
+			. ' src="' . esc_url( $src ) . '"></iframe>'
+			. '<div>' . wp_kses_post( $this->value( $instance, 'youtube_embed_widget_caption' ) ) . '</div>'
+			. '</span></div>';
 
-		$code = '<div style="text-align:' . $this->correct_align($instance['youtube_embed_widget_align']) . '"><span style="display:inline-block;text-align:center;"><iframe class="youtube_embed_iframe"   ' . $voloutput . $allowfullScreen . ' style="width:' . intval($instance['youtube_embed_widget_width']) . 'px; height:' . intval($instance['youtube_embed_widget_height']) . 'px" src="' . $link_youtube . '"></iframe><div>' . $instance['youtube_embed_widget_caption'] . '</div></span></div>';
-
-		echo $code;
-		// After widget part //
-
-		echo $after_widget;
+		echo wp_kses_post( $args['after_widget'] );
 	}
 
-	private function correct_align($align){
-		if($align == 'left' || $align == 'center' ||$align == 'right'){
-			return $align;
-		}
-		return 'left';
-	}
-	// Function for Updating the YouTube Player Settings //
-	function update($new_instance, $old_instance) {
-
-
-		$initial_values = array(
-			"youtube_embed_widget_video"				=> '',
-			"youtube_embed_widget_playlist"				=> '',
-			"youtube_embed_widget_width"  				=> "320",
-			"youtube_embed_widget_height"  				=> "265",
-			"youtube_embed_widget_align"  				=> "left",
-			"youtube_embed_widget_caption"  			=> "",
-			"youtube_embed_widget_autoplay"  			=> "0",
-			"youtube_embed_widget_loop_video"  			=> "0",
-			"youtube_embed_widget_enable_fullscreen"  	=> "1",
-			"youtube_embed_widget_show_youtube_icon"  	=> "1",
-			"youtube_embed_widget_show_annotations"  	=> "0",
-			"youtube_embed_widget_show_progress_bar_color" => "red",
-			"youtube_embed_widget_autohide_parameters"  	=> "1",
-			"youtube_embed_widget_set_initial_volume" => "",
-			"youtube_embed_widget_initial_volume" 		=> "90",
-			"youtube_embed_widget_disable_keyboard"  	=> "0"
+	/**
+	 * Sanitizes the widget settings before they are saved.
+	 *
+	 * @param array $new_instance New settings.
+	 * @param array $old_instance Previous settings.
+	 * @return array
+	 */
+	public function update( $new_instance, $old_instance ) {
+		$defaults = $this->default_values();
+		$instance = array(
+			'title' => sanitize_text_field( $this->value( $new_instance, 'title' ) ),
 		);
-		$initial_values['title']	= strip_tags($new_instance['title']);
-		foreach ($initial_values as $key => $value) {
-			$initial_values[$key] = $new_instance[$key];
+		foreach ( $this->field_types() as $key => $type ) {
+			$value = $this->value( $new_instance, $key );
+			switch ( $type ) {
+				case 'video':
+					$instance[ $key ] = Wpdevart_Youtube_Helper::sanitize_video_id( $value );
+					break;
+				case 'playlist':
+					$instance[ $key ] = Wpdevart_Youtube_Helper::sanitize_playlist_id( $value );
+					break;
+				case 'html':
+					$instance[ $key ] = wp_kses_post( $value );
+					break;
+				default:
+					$instance[ $key ] = Wpdevart_Youtube_Helper::sanitize_setting( sanitize_text_field( $value ), $type, $defaults[ $key ] );
+			}
 		}
-		return $initial_values;  /// Return new parameters value
-
+		return $instance;
 	}
 
-	/* Admin page options function of the YouTube Embed plugin */
-	function form($instance) {
-		global $wpdb;
-		$initial_values = array(
-			'title'										=> '',
-			"youtube_embed_widget_video"				=> '',
-			"youtube_embed_widget_playlist"				=> '',
-			"youtube_embed_widget_width"  				=> "320",
-			"youtube_embed_widget_height"  				=> "265",
-			"youtube_embed_widget_align"  				=> "left",
-			"youtube_embed_widget_caption"  			=> "",
-			"youtube_embed_widget_autoplay"  			=> "0",
-			"youtube_embed_widget_loop_video"  			=> "0",
-			"youtube_embed_widget_enable_fullscreen"  	=> "1",
-			"youtube_embed_widget_show_youtube_icon"  	=> "1",
-			"youtube_embed_widget_show_annotations"  	=> "0",
-			"youtube_embed_widget_show_progress_bar_color" => "red",
-			"youtube_embed_widget_autohide_parameters"  	=> "1",
-			"youtube_embed_widget_set_initial_volume" => "",
-			"youtube_embed_widget_initial_volume" 		=> "90",
-			"youtube_embed_widget_disable_keyboard"  	=> "0"
-		);
-		foreach ($initial_values as $key => $value) {
-			if (!(get_option($key, 12365498798465132148947984651) == 12365498798465132148947984651))
-				$initial_values[$key] = get_option($key);
+	/**
+	 * Prints a "Pro feature" radio group.
+	 *
+	 * @param array  $instance Widget settings.
+	 * @param string $key      Field name.
+	 * @param array  $options  Value => label.
+	 */
+	private function pro_radio_group( $instance, $key, $options ) {
+		foreach ( $options as $option_value => $label ) {
+			echo '<label class="wpdevart-youtube-pro-feature"><input class="wpdevart-youtube-pro-feature" type="radio" name="' . esc_attr( $this->get_field_name( $key ) ) . '" ' . checked( $this->value( $instance, $key ), (string) $option_value, false ) . ' value="' . esc_attr( $option_value ) . '">' . esc_html( $label ) . '</label> ';
 		}
-		$instance = wp_parse_args((array) $instance, $initial_values);
-?>
+	}
+
+	/**
+	 * Prints a table row with a field title.
+	 *
+	 * @param string $title       Title.
+	 * @param bool   $pro_feature Whether the field is a Pro feature.
+	 */
+	private function title_row( $title, $pro_feature = true ) {
+		echo '<tr><td>' . esc_html( $title );
+		if ( $pro_feature ) {
+			echo '<span class="pro_subtitle_span">' . esc_html__( 'Pro feature!', 'youtube-video-player' ) . '</span>';
+		}
+		echo '</td></tr>';
+	}
+
+	/**
+	 * Widget settings form.
+	 *
+	 * @param array $instance Widget settings.
+	 * @return string
+	 */
+	public function form( $instance ) {
+		// New widgets start with the values saved on the "Widget Defaults" page.
+		$defaults = $this->default_values();
+		unset( $defaults['title'] );
+		$defaults = array_merge( array( 'title' => '' ), Wpdevart_Youtube_Helper::get_saved_settings( $defaults ) );
+		$instance = wp_parse_args( (array) $instance, $defaults );
+		$volume   = $this->value( $instance, 'youtube_embed_widget_initial_volume' );
+		?>
 		<p>
-			<label for="<?php echo $this->get_field_id('title'); ?>">Title:</label>
-			<input class="widefat" id="<?php echo $this->get_field_id('title'); ?>" name="<?php echo $this->get_field_name('title'); ?>'" type="text" value="<?php echo $instance['title']; ?>" />
+			<label for="<?php echo esc_attr( $this->get_field_id( 'title' ) ); ?>">Title:</label>
+			<input class="widefat" id="<?php echo esc_attr( $this->get_field_id( 'title' ) ); ?>" name="<?php echo esc_attr( $this->get_field_name( 'title' ) ); ?>" type="text" value="<?php echo esc_attr( $this->value( $instance, 'title' ) ); ?>" />
 		</p>
-		<table class="wp-list-table widefat fixed posts youtube_settings_table" style="width: 100%; table-layout: fixed;">
+		<table class="wp-list-table widefat fixed posts youtube_settings_table wpdevart-youtube-widget-form" style="width: 100%; table-layout: fixed;">
 			<tbody>
-				<tr>
-					<td width="25%">
-						Video Id:
-					</td>
-				</tr>
+				<?php $this->title_row( 'Video Id:', false ); ?>
 				<tr>
 					<td>
-						<input type="text" style="width:95%;" name="<?php echo $this->get_field_name('youtube_embed_widget_video') ?>" id="<?php echo $this->get_field_id('youtube_embed_widget_video'); ?>" placeholder="9bZkp7q19f0" value="<?php echo $instance['youtube_embed_widget_video']; ?>">
+						<input type="text" style="width:95%;" name="<?php echo esc_attr( $this->get_field_name( 'youtube_embed_widget_video' ) ); ?>" id="<?php echo esc_attr( $this->get_field_id( 'youtube_embed_widget_video' ) ); ?>" placeholder="9bZkp7q19f0" value="<?php echo esc_attr( $this->value( $instance, 'youtube_embed_widget_video' ) ); ?>">
 					</td>
 				</tr>
-				<tr>
-					<td width="25%">
-						Playlist Id:<span class="pro_subtitle_span">Pro feature!</span>
-					</td>
-				</tr>
+				<?php $this->title_row( 'Playlist Id:' ); ?>
 				<tr>
 					<td>
-						<input onMouseDown="alert('If you want to use this feature upgrade to Pro Version'); return false;" type="text" style="width:95%;" name="<?php echo $this->get_field_name('youtube_embed_widget_playlist') ?>" id="<?php echo $this->get_field_id('youtube_embed_widget_playlist'); ?>" placeholder="RDQvRhanJ4wlw#t=124" value="<?php echo $instance['youtube_embed_widget_playlist']; ?>">
+						<input class="wpdevart-youtube-pro-feature" type="text" style="width:95%;" name="<?php echo esc_attr( $this->get_field_name( 'youtube_embed_widget_playlist' ) ); ?>" id="<?php echo esc_attr( $this->get_field_id( 'youtube_embed_widget_playlist' ) ); ?>" placeholder="RDQvRhanJ4wlw#t=124" value="<?php echo esc_attr( $this->value( $instance, 'youtube_embed_widget_playlist' ) ); ?>">
 					</td>
 				</tr>
+				<?php $this->title_row( 'Width:' ); ?>
 				<tr>
 					<td>
-						Width:<span class="pro_subtitle_span">Pro feature!</span>
+						<input class="wpdevart-youtube-pro-feature" type="text" name="<?php echo esc_attr( $this->get_field_name( 'youtube_embed_widget_width' ) ); ?>" id="<?php echo esc_attr( $this->get_field_id( 'youtube_embed_widget_width' ) ); ?>" value="<?php echo esc_attr( $this->value( $instance, 'youtube_embed_widget_width' ) ); ?>"><span class="befor_input_small_desc">(px)</span>
 					</td>
 				</tr>
+				<?php $this->title_row( 'Height:' ); ?>
 				<tr>
 					<td>
-						<input onMouseDown="alert('If you want to use this feature upgrade to Pro Version'); return false;" type="text" name="<?php echo $this->get_field_name('youtube_embed_widget_width') ?>" id="<?php echo $this->get_field_id('youtube_embed_widget_width'); ?>" value="<?php echo $instance['youtube_embed_widget_width']; ?>"><span class="befor_input_small_desc">(px)</span>
+						<input class="wpdevart-youtube-pro-feature" type="text" name="<?php echo esc_attr( $this->get_field_name( 'youtube_embed_widget_height' ) ); ?>" id="<?php echo esc_attr( $this->get_field_id( 'youtube_embed_widget_height' ) ); ?>" value="<?php echo esc_attr( $this->value( $instance, 'youtube_embed_widget_height' ) ); ?>"><span class="befor_input_small_desc">(px)</span>
 					</td>
 				</tr>
+				<?php $this->title_row( 'Position:', false ); ?>
 				<tr>
 					<td>
-						Height:<span class="pro_subtitle_span">Pro feature!</span>
-					</td>
-				</tr>
-				<tr>
-					<td>
-						<input onMouseDown="alert('If you want to use this feature upgrade to Pro Version'); return false;" type="text" name="<?php echo $this->get_field_name('youtube_embed_widget_height') ?>" id="<?php echo $this->get_field_id('youtube_embed_widget_height'); ?>" value="<?php echo $instance['youtube_embed_widget_height']; ?>"><span class="befor_input_small_desc">(px)</span>
-					</td>
-				</tr>
-				<tr>
-					<td>
-						Position:
-					</td>
-				</tr>
-				<tr>
-					<td>
-						<select name="<?php echo $this->get_field_name('youtube_embed_widget_align') ?>" id="<?php echo $this->get_field_id('youtube_embed_widget_align'); ?>">
-							<option value="left" <?php selected($instance['youtube_embed_widget_align'], 'left') ?>>Left</option>
-							<option value="center" <?php selected($instance['youtube_embed_widget_align'], 'center') ?>>Center</option>
-							<option value="right" <?php selected($instance['youtube_embed_widget_align'], 'right') ?>>Right</option>
+						<select name="<?php echo esc_attr( $this->get_field_name( 'youtube_embed_widget_align' ) ); ?>" id="<?php echo esc_attr( $this->get_field_id( 'youtube_embed_widget_align' ) ); ?>">
+							<option value="left" <?php selected( $this->value( $instance, 'youtube_embed_widget_align' ), 'left' ); ?>>Left</option>
+							<option value="center" <?php selected( $this->value( $instance, 'youtube_embed_widget_align' ), 'center' ); ?>>Center</option>
+							<option value="right" <?php selected( $this->value( $instance, 'youtube_embed_widget_align' ), 'right' ); ?>>Right</option>
 						</select>
 					</td>
 				</tr>
+				<?php $this->title_row( 'Caption:' ); ?>
 				<tr>
 					<td>
-						Caption:
+						<input class="wpdevart-youtube-pro-feature" type="text" name="<?php echo esc_attr( $this->get_field_name( 'youtube_embed_widget_caption' ) ); ?>" id="<?php echo esc_attr( $this->get_field_id( 'youtube_embed_widget_caption' ) ); ?>" value="<?php echo esc_attr( $this->value( $instance, 'youtube_embed_widget_caption' ) ); ?>">
 					</td>
 				</tr>
+				<?php $this->title_row( 'Autoplay:' ); ?>
+				<tr><td class="radio_input"><?php $this->pro_radio_group( $instance, 'youtube_embed_widget_autoplay', array( '1' => 'Yes', '0' => 'No' ) ); ?></td></tr>
+				<?php $this->title_row( 'Player Theme:' ); ?>
 				<tr>
 					<td>
-						<input onMouseDown="alert('If you want to use this feature upgrade to Pro Version'); return false;" type="text" name="<?php echo $this->get_field_name('youtube_embed_widget_height') ?>" id="<?php echo $this->get_field_id('youtube_embed_widget_height'); ?>" value="<?php echo $instance['youtube_embed_widget_height']; ?>"><span class="befor_input_small_desc">(px)</span>
-					</td>
-				</tr>
-				<tr>
-					<td>
-						Autoplay:<span class="pro_subtitle_span">Pro feature!</span>
-					</td>
-				</tr>
-				<tr>
-					<td class="radio_input">
-						<label onMouseDown="alert('If you want to use this feature upgrade to Pro Version'); return false;"><input onMouseDown="alert('If you want to use this feature upgrade to Pro Version'); return false;" type="radio" name="<?php echo $this->get_field_name('youtube_embed_widget_autoplay') ?>" <?php checked($instance['youtube_embed_widget_autoplay'], '1') ?> value="1">Yes</label>
-						<label onMouseDown="alert('If you want to use this feature upgrade to Pro Version'); return false;"><input onMouseDown="alert('If you want to use this feature upgrade to Pro Version'); return false;" type="radio" name="<?php echo $this->get_field_name('youtube_embed_widget_autoplay') ?>" <?php checked($instance['youtube_embed_widget_autoplay'], '0') ?> value="0">No</label>
-					</td>
-				</tr>
-				<tr>
-					<td>
-						Player Theme:<span class="pro_subtitle_span">Pro feature!</span>
-					</td>
-				</tr>
-				<tr>
-					<td>
-						<select onMouseDown="alert('If you want to use this feature upgrade to Pro Version'); return false;">
+						<select class="wpdevart-youtube-pro-feature">
 							<option value="light">Light</option>
 							<option value="dark" selected="selected">Dark</option>
 						</select>
 					</td>
 				</tr>
-				<tr>
-					<td>
-						Loop video:<span class="pro_subtitle_span">Pro feature!</span>
-					</td>
-				</tr>
-				<tr>
-					<td class="radio_input">
-						<label onMouseDown="alert('If you want to use this feature upgrade to Pro Version'); return false;"><input onMouseDown="alert('If you want to use this feature upgrade to Pro Version'); return false;" type="radio" name="<?php echo $this->get_field_name('youtube_embed_widget_loop_video') ?>" <?php checked($instance['youtube_embed_widget_loop_video'], '1') ?> value="1">Yes</label>
-						<label onMouseDown="alert('If you want to use this feature upgrade to Pro Version'); return false;"><input onMouseDown="alert('If you want to use this feature upgrade to Pro Version'); return false;" type="radio" name="<?php echo $this->get_field_name('youtube_embed_widget_loop_video') ?>" <?php checked($instance['youtube_embed_widget_loop_video'], '0') ?> value="0">No</label>
-					</td>
-				</tr>
-				<tr>
-					<td>
-						Show Full screen button:<span class="pro_subtitle_span">Pro feature!</span>
-					</td>
-				</tr>
+				<?php $this->title_row( 'Loop video:' ); ?>
+				<tr><td class="radio_input"><?php $this->pro_radio_group( $instance, 'youtube_embed_widget_loop_video', array( '1' => 'Yes', '0' => 'No' ) ); ?></td></tr>
+				<?php $this->title_row( 'Show Full screen button:' ); ?>
+				<tr><td class="radio_input"><?php $this->pro_radio_group( $instance, 'youtube_embed_widget_enable_fullscreen', array( '1' => 'Show', '0' => 'Hide' ) ); ?></td></tr>
+				<?php $this->title_row( 'Show related videos:' ); ?>
 				<tr>
 					<td class="radio_input">
-						<label onMouseDown="alert('If you want to use this feature upgrade to Pro Version'); return false;"><input onMouseDown="alert('If you want to use this feature upgrade to Pro Version'); return false;" type="radio" name="<?php echo $this->get_field_name('youtube_embed_widget_enable_fullscreen') ?>" <?php checked($instance['youtube_embed_widget_enable_fullscreen'], '1') ?> value="1">Show</label>
-						<label onMouseDown="alert('If you want to use this feature upgrade to Pro Version'); return false;"><input onMouseDown="alert('If you want to use this feature upgrade to Pro Version'); return false;" type="radio" name="<?php echo $this->get_field_name('youtube_embed_widget_enable_fullscreen') ?>" <?php checked($instance['youtube_embed_widget_enable_fullscreen'], '0') ?> value="0">Hide</label>
+						<label class="wpdevart-youtube-pro-feature"><input class="wpdevart-youtube-pro-feature" type="radio" checked="checked" value="1">Show</label>
+						<label class="wpdevart-youtube-pro-feature"><input class="wpdevart-youtube-pro-feature" type="radio" value="0">Hide</label>
 					</td>
 				</tr>
-				<tr>
-					<td>
-						Show related videos:<span class="pro_subtitle_span">Pro feature!</span>
-					</td>
-				</tr>
+				<?php $this->title_row( 'Show video in a popup:' ); ?>
 				<tr>
 					<td class="radio_input">
-						<label onMouseDown="alert('If you want to use this feature upgrade to Pro Version'); return false;"><input onMouseDown="alert('If you want to use this feature upgrade to Pro Version'); return false;" type="radio" checked="checked" value="1">Show</label>
-						<label onMouseDown="alert('If you want to use this feature upgrade to Pro Version'); return false;"><input onMouseDown="alert('If you want to use this feature upgrade to Pro Version'); return false;" type="radio" value="0">Hide</label>
-					</td>
-
-				</tr>
-				<tr>
-					<td>
-						Show video in a popup: <span class="pro_subtitle_span">Pro feature!</span>
+						<label class="wpdevart-youtube-pro-feature"><input class="wpdevart-youtube-pro-feature" type="radio" value="1">Yes</label>
+						<label class="wpdevart-youtube-pro-feature"><input class="wpdevart-youtube-pro-feature" type="radio" checked="checked" value="0">No</label>
 					</td>
 				</tr>
-				<tr>
-					<td class="radio_input">
-						<label onMouseDown="alert('If you want to use this feature upgrade to Pro Version'); return false;"><input onMouseDown="alert('If you want to use this feature upgrade to Pro Version'); return false;" type="radio" class="<?php echo $this->get_field_id('youtube_embed_widget_show_popup') ?>show_in_popup_radios" name="<?php echo $this->get_field_name('youtube_embed_widget_show_popup') ?>" value="1">Yes</label>
-						<label onMouseDown="alert('If you want to use this feature upgrade to Pro Version'); return false;"><input onMouseDown="alert('If you want to use this feature upgrade to Pro Version'); return false;" type="radio" class="<?php echo $this->get_field_id('youtube_embed_widget_show_popup') ?>show_in_popup_radios" name="<?php echo $this->get_field_name('youtube_embed_widget_show_popup') ?>" checked="checked" value="0">No</label>
-					</td>
-
-				</tr>
-				<tr>
-					<td>
-						Show YouTube icon:<span class="pro_subtitle_span">Pro feature!</span>
-					</td>
-				</tr>
-				<tr>
-					<td class="radio_input">
-						<label onMouseDown="alert('If you want to use this feature upgrade to Pro Version'); return false;"><input onMouseDown="alert('If you want to use this feature upgrade to Pro Version'); return false;" type="radio" name="<?php echo $this->get_field_name('youtube_embed_widget_show_youtube_icon') ?>" <?php checked($instance['youtube_embed_widget_show_youtube_icon'], '1'); ?> value="1">Yes</label>
-						<label onMouseDown="alert('If you want to use this feature upgrade to Pro Version'); return false;"><input onMouseDown="alert('If you want to use this feature upgrade to Pro Version'); return false;" type="radio" name="<?php echo $this->get_field_name('youtube_embed_widget_show_youtube_icon') ?>" <?php checked($instance['youtube_embed_widget_show_youtube_icon'], '0'); ?> value="0">No</label>
-					</td>
-				</tr>
-				<tr>
-					<td>
-						Show annotations:<span class="pro_subtitle_span">Pro feature!</span>
-					</td>
-				</tr>
-				<tr>
-					<td class="radio_input">
-						<label onMouseDown="alert('If you want to use this feature upgrade to Pro Version'); return false;"><input onMouseDown="alert('If you want to use this feature upgrade to Pro Version'); return false;" type="radio" name="<?php echo $this->get_field_name('youtube_embed_widget_show_annotations') ?>" <?php checked($instance['youtube_embed_widget_show_annotations'], '1'); ?> value="1">Yes</label>
-						<label onMouseDown="alert('If you want to use this feature upgrade to Pro Version'); return false;"><input onMouseDown="alert('If you want to use this feature upgrade to Pro Version'); return false;" type="radio" name="<?php echo $this->get_field_name('youtube_embed_widget_show_annotations') ?>" <?php checked($instance['youtube_embed_widget_show_annotations'], '0'); ?> value="0">No</label>
-					</td>
-				</tr>
-				<tr>
-					<td>
-						Progress bar color:<span class="pro_subtitle_span">Pro feature!</span>
-					</td>
-				</tr>
-				<tr>
-					<td class="radio_input">
-						<label onMouseDown="alert('If you want to use this feature upgrade to Pro Version'); return false;"><input onMouseDown="alert('If you want to use this feature upgrade to Pro Version'); return false;" type="radio" name="<?php echo $this->get_field_name('youtube_embed_widget_show_progress_bar_color') ?>" <?php checked($instance['youtube_embed_widget_show_progress_bar_color'], 'red'); ?> value="red">Red</label>
-						<label onMouseDown="alert('If you want to use this feature upgrade to Pro Version'); return false;"><input onMouseDown="alert('If you want to use this feature upgrade to Pro Version'); return false;" type="radio" name="<?php echo $this->get_field_name('youtube_embed_widget_show_progress_bar_color') ?>" <?php checked($instance['youtube_embed_widget_show_progress_bar_color'], 'white'); ?> value="white">White</label>
-					</td>
-				</tr>
-				<tr>
-					<td>
-						Auto hide parameters:<span class="pro_subtitle_span">Pro feature!</span>
-					</td>
-				</tr>
-				<tr>
-					<td class="radio_input">
-						<label onMouseDown="alert('If you want to use this feature upgrade to Pro Version'); return false;"><input onMouseDown="alert('If you want to use this feature upgrade to Pro Version'); return false;" type="radio" name="<?php echo $this->get_field_name('youtube_embed_widget_autohide_parameters') ?>" <?php checked($instance['youtube_embed_widget_autohide_parameters'], '1'); ?> value="1">Yes</label>
-						<label onMouseDown="alert('If you want to use this feature upgrade to Pro Version'); return false;"><input onMouseDown="alert('If you want to use this feature upgrade to Pro Version'); return false;" type="radio" name="<?php echo $this->get_field_name('youtube_embed_widget_autohide_parameters') ?>" <?php checked($instance['youtube_embed_widget_autohide_parameters'], '0'); ?> value="0">No</label>
-					</td>
-				</tr>
-				<tr>
-					<td>
-						Player Initial Volume:<span class="pro_subtitle_span">Pro feature!</span>
-					</td>
-				</tr>
+				<?php $this->title_row( 'Show YouTube icon:' ); ?>
+				<tr><td class="radio_input"><?php $this->pro_radio_group( $instance, 'youtube_embed_widget_show_youtube_icon', array( '1' => 'Yes', '0' => 'No' ) ); ?></td></tr>
+				<?php $this->title_row( 'Show annotations:' ); ?>
+				<tr><td class="radio_input"><?php $this->pro_radio_group( $instance, 'youtube_embed_widget_show_annotations', array( '1' => 'Yes', '0' => 'No' ) ); ?></td></tr>
+				<?php $this->title_row( 'Progress bar color:' ); ?>
+				<tr><td class="radio_input"><?php $this->pro_radio_group( $instance, 'youtube_embed_widget_show_progress_bar_color', array( 'red' => 'Red', 'white' => 'White' ) ); ?></td></tr>
+				<?php $this->title_row( 'Auto hide parameters:' ); ?>
+				<tr><td class="radio_input"><?php $this->pro_radio_group( $instance, 'youtube_embed_widget_autohide_parameters', array( '1' => 'Yes', '0' => 'No' ) ); ?></td></tr>
+				<?php $this->title_row( 'Player Initial Volume:' ); ?>
 				<tr>
 					<td class="pro_feature_td">
-						<label onMouseDown="alert('If you want to use this feature upgrade to Pro Version'); return false;"><input onMouseDown="alert('If you want to use this feature upgrade to Pro Version'); return false;" type="checkbox" name="<?php echo $this->get_field_name('youtube_embed_widget_set_initial_volume') ?>" id="<?php echo $this->get_field_id('youtube_embed_widget_set_initial_volume'); ?>" <?php checked($instance['youtube_embed_widget_set_initial_volume'], '1'); ?> value="1">Set initial value</label>
-						<div id="<?php echo $this->get_field_id('youtube_embed_widget_set_initial_volume'); ?>div" class="div_included_slider youtube_embed_widget_set_initial_volume" <?php if ($instance['youtube_embed_widget_set_initial_volume'] != 1 || $instance['youtube_embed_widget_set_initial_volume'] != "1") echo "style='display:none;'" ?>>
-							<input type="hidden" name="<?php echo $this->get_field_name('youtube_embed_widget_initial_volume') ?>" id="<?php echo $this->get_field_id('youtube_embed_widget_initial_volume'); ?>" class="slider_input" value="<?php echo $instance['youtube_embed_widget_initial_volume']; ?>">
-							<div class="slider_parametrs" id="<?php echo $this->get_field_id('youtube_embed_widget_initial_volume_div'); ?>"></div>
-							<span id="<?php echo $this->get_field_id('youtube_embed_widget_initial_volume_span'); ?>" class="slider_span"></span>
+						<label class="wpdevart-youtube-pro-feature"><input class="wpdevart-youtube-pro-feature" type="checkbox" name="<?php echo esc_attr( $this->get_field_name( 'youtube_embed_widget_set_initial_volume' ) ); ?>" id="<?php echo esc_attr( $this->get_field_id( 'youtube_embed_widget_set_initial_volume' ) ); ?>" <?php checked( $this->value( $instance, 'youtube_embed_widget_set_initial_volume' ), '1' ); ?> value="1">Set initial value</label>
+						<div class="div_included_slider youtube_embed_widget_set_initial_volume" <?php echo ( '1' === $this->value( $instance, 'youtube_embed_widget_set_initial_volume' ) ) ? '' : 'style="display:none;"'; ?>>
+							<input type="hidden" name="<?php echo esc_attr( $this->get_field_name( 'youtube_embed_widget_initial_volume' ) ); ?>" id="<?php echo esc_attr( $this->get_field_id( 'youtube_embed_widget_initial_volume' ) ); ?>" class="slider_input" value="<?php echo esc_attr( $volume ); ?>">
+							<div class="slider_parametrs wpdevart-youtube-pro-feature" data-volume="<?php echo esc_attr( '' !== $volume ? $volume : '100' ); ?>"></div>
+							<span class="slider_span"><?php echo esc_html( ( '' !== $volume ? $volume : '100' ) . '%' ); ?></span>
 						</div>
-
 					</td>
 				</tr>
-				<tr>
-					<td>
-						Disable player keyboard: <span class="pro_subtitle_span">Pro feature!</span>
-					</td>
-				</tr>
-				<tr>
-					<td class="radio_input">
-						<label onMouseDown="alert('If you want to use this feature upgrade to Pro Version'); return false;"><input onMouseDown="alert('If you want to use this feature upgrade to Pro Version'); return false;" type="radio" name="<?php echo $this->get_field_name('youtube_embed_widget_disable_keyboard') ?>" <?php checked($instance['youtube_embed_widget_disable_keyboard'], '1'); ?> value="1">Enable</label>
-						<label onMouseDown="alert('If you want to use this feature upgrade to Pro Version'); return false;"><input onMouseDown="alert('If you want to use this feature upgrade to Pro Version'); return false;" type="radio" name="<?php echo $this->get_field_name('youtube_embed_widget_disable_keyboard') ?>" <?php checked($instance['youtube_embed_widget_disable_keyboard'], '0'); ?> value="0">Disable</label>
-					</td>
-				</tr>
+				<?php $this->title_row( 'Disable player keyboard:' ); ?>
+				<tr><td class="radio_input"><?php $this->pro_radio_group( $instance, 'youtube_embed_widget_disable_keyboard', array( '1' => 'Enable', '0' => 'Disable' ) ); ?></td></tr>
 			</tbody>
 		</table>
 		<br>
-		<a href="https://wpdevart.com/wordpress-youtube-embed-plugin/" target="_blank" style="color:#7052fb;; font-weight: bold; font-size: 18px; text-decoration: none;">Upgrade to Pro Version</a>
+		<a href="<?php echo esc_url( Wpdevart_Youtube_Plugin::PRO_URL ); ?>" target="_blank" style="color:#7052fb; font-weight: bold; font-size: 18px; text-decoration: none;">Upgrade to Pro Version</a>
 		<br> <br>
-		<script>
-			jQuery('#<?php echo $this->get_field_id('youtube_embed_widget_set_initial_volume'); ?>').click(function() {
-				if (jQuery(this).prop('checked') == true) {
-					jQuery('#<?php echo $this->get_field_id('youtube_embed_widget_set_initial_volume'); ?>div').show('normal');
-				} else {
-					jQuery('#<?php echo $this->get_field_id('youtube_embed_widget_set_initial_volume'); ?>div').hide('normal');
-				}
-			});
-			jQuery('.<?php echo $this->get_field_id('youtube_embed_widget_thumb_popup_width'); ?>popup_settings').ready(function(e) {
-				if (jQuery('.<?php echo $this->get_field_id('youtube_embed_widget_show_popup') ?>show_in_popup_radios').eq(0).prop('checked')) {
-					jQuery('.<?php echo $this->get_field_id('youtube_embed_widget_thumb_popup_width'); ?>popup_settings').show('normal');
-				} else {
-					jQuery('.<?php echo $this->get_field_id('youtube_embed_widget_thumb_popup_width'); ?>popup_settings').hide('normal');
-				}
-			});
-			jQuery('.<?php echo $this->get_field_id('youtube_embed_widget_show_popup') ?>show_in_popup_radios').click(function() {
-				if (jQuery(this).val() == '1') {
-					jQuery('.<?php echo $this->get_field_id('youtube_embed_widget_thumb_popup_width'); ?>popup_settings').show('normal');
-				} else {
-					jQuery('.<?php echo $this->get_field_id('youtube_embed_widget_thumb_popup_width'); ?>popup_settings').hide('normal');
-				}
-			});
-
-			jQuery("#<?php echo $this->get_field_id('youtube_embed_widget_initial_volume'); ?>_div").ready(function(e) {
-				jQuery("#<?php echo $this->get_field_id('youtube_embed_widget_initial_volume'); ?>_div").slider({
-					range: "min",
-					value: "<?php echo ($instance['youtube_embed_widget_initial_volume']) ? $instance['youtube_embed_widget_initial_volume'] : '100';  ?>",
-					min: 0,
-					max: 100,
-					slide: function(event, ui) {
-						return false
-					}
-				});
-				jQuery('.pro_feature_td .slider_parametrs,.pro_feature_td  .ui-slider-handle').mousedown(function() {
-					alert('If you want to use this feature upgrade to Pro Version');
-					return false;
-				})
-				jQuery("#<?php echo $this->get_field_id('youtube_embed_widget_initial_volume'); ?>_span").html('<?php echo ($instance['youtube_embed_widget_initial_volume']) ? $instance['youtube_embed_widget_initial_volume'] : '100';  ?>%');
-			});
-		</script><?php
-				}
-			}
+		<?php
+		return '';
+	}
+}
