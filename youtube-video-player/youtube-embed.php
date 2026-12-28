@@ -3,7 +3,7 @@
  * Plugin Name:       Video Embed, Playlist & Popup for YouTube
  * Plugin URI:        https://wpdevart.com/wordpress-youtube-embed-plugin
  * Description:       A convenient tool for adding YouTube videos to your website. Add YouTube videos to posts, pages and widgets.
- * Version:           2.7.0
+ * Version:           2.7.1
  * Requires at least: 4.7
  * Requires PHP:      5.6
  * Author:            wpdevart
@@ -19,7 +19,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'WPDEVART_YOUTUBE_VERSION', '2.7.0' );
+define( 'WPDEVART_YOUTUBE_VERSION', '2.7.1' );
 define( 'WPDEVART_YOUTUBE_FILE', __FILE__ );
 
 /**

@@ -5,7 +5,7 @@ Tags: youtube, youtube playlist, youtube player, youtube widget, youtube embed
 Requires at least: 4.7
 Tested up to: 7.2
 Requires PHP: 5.6
-Stable tag: 2.7.0
+Stable tag: 2.7.1
 License: GPLv3
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
@@ -44,6 +44,20 @@ You can upgrade the free version to [YouTube Embed Pro](https://wpdevart.com/wor
 *   **Ability to add playlist**
 *   **Ability to change Player Theme**
 *   **Premium support**
+
+### Our Plugins
+
+[WooCommerce Payment Plans Plugin](https://wordpress.org/plugins/wpdevart-deposits-payment-plans-for-woocommerce/)
+[WooCommerce Request a Quote Plugin](https://wordpress.org/plugins/wpdevart-request-a-quote-quote-to-order-for-woocommerce/)
+[WooCommerce Estimated Delivery Date Plugin](https://wordpress.org/plugins/wpdevart-estimated-delivery-date-for-woocommerce/)
+[WooCommerce Pre-Orders Plugin](https://wordpress.org/plugins/wpdevart-pre-orders-for-woocommerce/)
+[WooCommerce Wishlist Plugin](https://wordpress.org/plugins/wda-wishlist-and-quick-view-for-woocommerce/)
+[Duplicate & Repeat Orders for WooCommerce](https://wordpress.org/plugins/wpdevart-duplicate-repeat-orders-for-woocommerce/)
+[AI Schema & GEO for WooCommerce](https://wordpress.org/plugins/wda-ai-schema-geo-for-woocommerce/)
+[WordPress Booking Calendar Plugin](https://wordpress.org/plugins/booking-calendar/)
+[WordPress Countdown Plugin](https://wordpress.org/plugins/widget-countdown/)
+[WordPress Coming Soon Plugin](https://wordpress.org/plugins/coming-soon-page/)
+[WordPress Organization Chart Plugin](https://wordpress.org/plugins/organization-chart/)
 
 ### If you found any bug in our plugin or have a question contact us at support@wpdevart.com.
 
@@ -825,6 +839,10 @@ No dear users, you need to pay only once for pro version.
 * The player script is loaded only on pages that show a video with a custom volume.
 * If YouTube Embed Pro is active, the free version now pauses itself instead of conflicting with it.
 * Tested with WordPress 7.2.
+
+= 2.7.1 =
+
+* Added a "Featured Themes" page to the admin panel.
 
 == Upgrade Notice ==
 

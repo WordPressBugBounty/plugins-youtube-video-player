@@ -12,6 +12,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 require_once plugin_dir_path( __FILE__ ) . 'content_default.php';
 require_once plugin_dir_path( __FILE__ ) . 'widget_default.php';
 require_once plugin_dir_path( __FILE__ ) . 'featured_plugins.php';
+require_once plugin_dir_path( __FILE__ ) . 'featured_themes.php';
 require_once plugin_dir_path( __FILE__ ) . 'hire_expert.php';
 
 /**
@@ -52,6 +53,13 @@ class Wpdevart_Youtube_Admin_Menu {
 	private $featured_plugins;
 
 	/**
+	 * "Featured Themes" page.
+	 *
+	 * @var Wpdevart_Youtube_Featured_Themes
+	 */
+	private $featured_themes;
+
+	/**
 	 * "Hire an Expert" page.
 	 *
 	 * @var Wpdevart_Youtube_Hire_Expert
@@ -76,6 +84,7 @@ class Wpdevart_Youtube_Admin_Menu {
 		$this->content_default  = new Wpdevart_Youtube_Content_Default();
 		$this->widget_default   = new Wpdevart_Youtube_Widget_Default();
 		$this->featured_plugins = new Wpdevart_Youtube_Featured_Plugins( $plugin_url );
+		$this->featured_themes  = new Wpdevart_Youtube_Featured_Themes( $plugin_url );
 		$this->hire_expert      = new Wpdevart_Youtube_Hire_Expert( $plugin_url );
 
 		add_action( 'admin_menu', array( $this, 'create_menu' ) );
@@ -93,6 +102,7 @@ class Wpdevart_Youtube_Admin_Menu {
 		add_submenu_page( self::MENU_SLUG, 'Post/Page Defaults', 'Post/Page Defaults', 'manage_options', self::MENU_SLUG, array( $this->content_default, 'controller_page' ) );
 		$this->page_hooks['widget']   = add_submenu_page( self::MENU_SLUG, 'Widget Defaults', 'Widget Defaults', 'manage_options', 'youtube-plus-widget-default', array( $this->widget_default, 'controller_page' ) );
 		$this->page_hooks['featured'] = add_submenu_page( self::MENU_SLUG, 'Featured Plugins', 'Featured Plugins', 'manage_options', 'youtube-plus-featured-plugins', array( $this->featured_plugins, 'controller_page' ) );
+		$this->page_hooks['themes']   = add_submenu_page( self::MENU_SLUG, 'Featured Themes', 'Featured Themes', 'manage_options', 'youtube-plus-featured-themes', array( $this->featured_themes, 'controller_page' ) );
 		$this->page_hooks['hire']     = add_submenu_page( self::MENU_SLUG, 'Hire an Expert', '<span style="color:#00ff66">Hire an Expert</span>', 'manage_options', 'youtube-plus-hire-expert', array( $this->hire_expert, 'controller_page' ) );
 		// A menu slug that is a URL and has no callback is shown as a link to that URL.
 		add_submenu_page( self::MENU_SLUG, 'Support or Any Ideas?', '<span style="color:#00ff66">Support or Any Ideas?</span>', 'manage_options', Wpdevart_Youtube_Plugin::SUPPORT_URL );
@@ -116,6 +126,8 @@ class Wpdevart_Youtube_Admin_Menu {
 		} elseif ( isset( $this->page_hooks['featured'] ) && $hook_suffix === $this->page_hooks['featured'] ) {
 			wp_enqueue_style( 'wpdevart-youtube-admin' );
 			wp_enqueue_style( 'wpdevart-youtube-featured-plugins', $this->plugin_url . 'admin/styles/featured_plugins.css', array(), $version );
+		} elseif ( isset( $this->page_hooks['themes'] ) && $hook_suffix === $this->page_hooks['themes'] ) {
+			wp_enqueue_style( 'wpdevart-youtube-featured-themes', $this->plugin_url . 'admin/styles/featured_themes.css', array(), $version );
 		} elseif ( isset( $this->page_hooks['hire'] ) && $hook_suffix === $this->page_hooks['hire'] ) {
 			wp_enqueue_style( 'wpdevart-youtube-hire-expert', $this->plugin_url . 'admin/styles/hire_expert.css', array(), $version );
 		} elseif ( in_array( $hook_suffix, array( 'post.php', 'post-new.php' ), true ) && current_user_can( 'edit_posts' ) ) {
